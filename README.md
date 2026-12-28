@@ -1,5 +1,12 @@
 # Heart - The City Beneath
 
+> **About this fork:** this is a fork of [hitcherland/FoundryVTT-Heart](https://github.com/hitcherland/FoundryVTT-Heart)
+> (last updated September 2024, built for Foundry v12). The goal of this fork is to make the system work on
+> **Foundry VTT v14 (Release 14.371)**. See issue [#1](https://github.com/StephenBangs/FoundryVTT-Heart-bangs/issues/1).
+>
+> - [`NOTES_TODO.md`](./NOTES_TODO.md) has the current status, the migration backlog, and a log of completed work.
+> - [`AGENTS.md`](./AGENTS.md) explains the architecture, build, and test workflow for AI agents and contributors.
+
 This is a simplistic implementation of [Heart - The City Beneath](https://rowanrookanddecard.com/product/heart-the-city-beneath-rpg/) for [FoundryVTT](https://foundryvtt.com/) . It provides a character sheet based on the one provided inside Heart. Includes a number of useful dynamic tools for rolling and assessing results.
 ## Features
 
@@ -105,21 +112,24 @@ Don't feel the pressure to translate version info though!
 ## Contributing
 It is not recommended to develop on the instance on Foundry you run games from. If you need help installing another version of Foundry or a dev environment this isn't the guide for that.
 
-To test your changes:
+To test your changes (requires Node.js 24+):
 
-Add your Foundry installation's Data location to `foundryvtt.config.js` it should look something like:
-`foundryvttPath: "/home/yourusername/foundryuserdata/Data"` 
-
-Inside this directory run:
 ```shell
 npm ci
-npm run build-local .
+npm run build-local
 ```
 
-If everything is setup correctly this will create a symlink from this directory's `dist` folder to your Foundry systems folder. It will then build this project and the built version will appear in `dist`. With the symlink in place you can then open Foundry and interact with the system as normal. 
+This builds the system into `dist/`. Copy or symlink `dist/` into your Foundry Data folder as `Data/systems/heart`,
+then start Foundry and create a world using the Heart system. The build does not install into Foundry for you.
+
+See [`AGENTS.md`](./AGENTS.md) for the full build/test workflow (including WSL notes and build-order gotchas) and
+[`NOTES_TODO.md`](./NOTES_TODO.md) for what is currently being worked on.
 
 
 ## TODO
+
+Current work for this fork is tracked in [`NOTES_TODO.md`](./NOTES_TODO.md). The list below is the original
+upstream feature checklist.
 
 - [x] Make a basic fillable character sheet.
 - [x] Get a hold of the fonts, or something like them (main one is "The Bartender Condensed Serif Press" by Vintage Voyage Design Supply)

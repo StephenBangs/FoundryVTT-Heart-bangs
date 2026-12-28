@@ -1426,6 +1426,8 @@
     "heart.rolls.fallout-roll.results.major-fallout": "Major Fallout",
     "heart.rolls.fallout-roll.results.minor-fallout": "Minor Fallout",
     "heart.rolls.fallout-roll.results.no-fallout": "No Fallout",
+    "heart.rolls.incomplete-update": "Foundry could not save the complete stress update. Check the character and chat card before retrying.",
+    "heart.rolls.no-permission": "You need permission to update both the character and the chat message.",
     "heart.rolls.roll-request.label": "Roll Request",
     "heart.rolls.roll.action": "Roll",
     "heart.rolls.roll.base": "Base",

@@ -8,6 +8,30 @@ const model = require('../dist/template.json');
 // Execute the actual bundle: webpack resolves the glob imports, styles and template paths.
 const bundle = new Script(readFileSync(require.resolve('../dist/heart.js'), 'utf8'), {filename: 'heart.js'});
 
+function assignPaths(target, changes) {
+    for (const [path, value] of Object.entries(changes)) {
+        const parts = path.split('.');
+        const key = parts.pop();
+        const parent = parts.reduce((obj, part) => {
+            if (obj[part] === undefined) obj[part] = {};
+            return obj[part];
+        }, target);
+        parent[key] = structuredClone(value);
+    }
+    return target;
+}
+
+function flattenObject(data, prefix = '') {
+    const flat = {};
+    for (const [key, value] of Object.entries(data)) {
+        const path = prefix + key;
+        if (value?.constructor.name === 'Object' && Object.keys(value).length) {
+            Object.assign(flat, flattenObject(value, `${path}.`));
+        } else flat[path] = value;
+    }
+    return flat;
+}
+
 function boot(t) {
     const virtualConsole = new VirtualConsole();
     virtualConsole.on('jsdomError', error => {
@@ -30,16 +54,34 @@ function boot(t) {
     const renderTemplate = (path, data) => Handlebars.partials[path](data);
 
     class Document {
-        constructor(data) {
+        constructor(data, {parent} = {}) {
             Object.assign(this, data);
             this.id = data._id;
+            this.parent = parent;
             Object.defineProperty(this, 'effects', {value: new Map()});
         }
+        canUserModify(user, action) { return this.isOwner && action === 'update'; }
+        async update(changes) { return assignPaths(this, flattenObject(changes)); }
     }
-    class Actor extends Document {}
+    class Actor extends Document {
+        *allApplicableEffects() {
+            yield* this.effects.values();
+            for (const item of this.items) {
+                for (const effect of item.effects.values()) if (effect.transfer) yield effect;
+            }
+        }
+        applyActiveEffects() {
+            for (const effect of this.allApplicableEffects()) {
+                for (const change of effect.system.changes) {
+                    if (change.type === 'override') assignPaths(this, {[change.key]: change.value});
+                }
+            }
+        }
+    }
     class Item extends Document {
-        static TYPES = model.Item.types;
+        static get TYPES() { return model.Item.types; }
         get uuid() { return `Item.${this.id}`; }
+        get transferredEffects() { return Array.from(this.effects.values()).filter(effect => effect.transfer); }
         toObject() { return {_id: this.id, type: this.type, system: this.system}; }
     }
     class Roll {
@@ -62,12 +104,12 @@ function boot(t) {
             return Object.assign(new Class(data.formula, {}, data.options), {_evaluated: true, total: data.total});
         }
     }
-    class ChatMessage {
-        constructor({rolls = [], flags = {}, visible = true} = {}) {
-            Object.assign(this, {rolls, flags, isRoll: !!rolls.length, isContentVisible: visible});
+    class ChatMessage extends Document {
+        constructor({rolls = [], flags = {}, visible = true, isOwner = true} = {}) {
+            super({isOwner, rolls, flags, isRoll: !!rolls.length, isContentVisible: visible});
         }
         getFlag(scope, key) { return this.flags[scope]?.[key]; }
-        async setFlag(scope, key, value) { (this.flags[scope] ??= {})[key] = structuredClone(value); }
+        async setFlag(scope, key, value) { return this.update({[`flags.${scope}.${key}`]: value}); }
         async renderHTML() {
             const html = window.document.createElement('li');
             for (const roll of this.rolls) {
@@ -85,7 +127,10 @@ function boot(t) {
             ActiveEffect: {documentClass: Document}, ux: {TextEditor: class {}}
         },
         foundry: {
-            appv1: {sheets: {ActorSheet: class {}, ItemSheet: class {}}, api: {FormApplication: class {}}},
+            appv1: {sheets: {ActorSheet: class {}, ItemSheet: class {}}, api: {FormApplication: class {
+                constructor(object, options) { this.options = options; }
+                async close() {}
+            }}},
             applications: {
                 apps: {DocumentSheetConfig: {
                     unregisterSheet() {},
@@ -93,7 +138,8 @@ function boot(t) {
                 }},
                 handlebars: {renderTemplate}, api: {DialogV2: {}}
             },
-            utils: {mergeObject: Object.assign, escapeHTML: Handlebars.escapeExpression}
+            utils: {mergeObject: Object.assign, escapeHTML: Handlebars.escapeExpression, flattenObject,
+                expandObject: data => assignPaths({}, data)}
         },
         game: {
             model, user: {id: 'gm'}, actors: new Map(),
@@ -104,7 +150,7 @@ function boot(t) {
             },
             i18n: {localize, format: localize}
         },
-        ui: {chat: {scrollBottom() {}}}
+        ui: {chat: {scrollBottom() {}}, notifications: {warn: t.mock.fn(), error: t.mock.fn()}}
     });
     window.game.actors.filter = predicate => [...window.game.actors.values()].filter(predicate);
     bundle.runInContext(dom.getInternalVMContext());

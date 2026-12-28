@@ -19,8 +19,7 @@ const normal_results = {
 };
 
 const difficult_results = {
-    'critical_failure': [1, 1],
-    'failure': [2, 9],
+    'failure': [1, 9],
     'success_at_a_cost': [10, 10],
 }
 

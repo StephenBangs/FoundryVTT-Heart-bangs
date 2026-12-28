@@ -208,7 +208,9 @@ Hooks.once('ready', async function () {
     if (!game.settings.get('heart', 'showStartupMessage')) return;
 
     const version = game.system.version;
-    const versions = Object.values(game.i18n.translations.heart.versions)
+    // localize() only resolves strings, not the changelog dictionary.
+    const changelog = game.i18n.translations.heart?.versions ?? game.i18n._fallback?.heart?.versions;
+    const versions = Object.values(changelog ?? {})
         .sort((a, b) => b.version.localeCompare(a.version, undefined, {numeric: true}));
     const content = await foundry.applications.handlebars.renderTemplate('heart:templates/startup.html', {versions, version});
     await foundry.applications.api.DialogV2.wait({
@@ -222,8 +224,10 @@ Hooks.once('ready', async function () {
             }
         ],
         render: (event, dialog) => {
+            if (!versions.length) return;
+            const current = versions.find(entry => entry.version === `v${version}`);
             const tabs = new foundry.applications.ux.Tabs({
-                navSelector: ".tabs", contentSelector: ".content", initial: `v${version}`
+                navSelector: ".tabs", contentSelector: ".content", initial: (current ?? versions[0]).version
             });
             tabs.bind(dialog.element);
         }

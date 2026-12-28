@@ -8,7 +8,7 @@
 {{else}}
 <select name="{{name}}" {{#if entry.isMany}}multiple{{/if}}>
     {{#each entry.options as |label value|}}
-    <option value="{{value}}">{{label}}</option>
+    <option value="{{value}}" {{#if (eq value entry.value)}}selected{{/if}}>{{label}}</option>
     {{/each}}
 </select>
 {{/if}}

@@ -17,21 +17,30 @@ class HeartChatMessage extends ChatMessage {
         if (data) return Roll.fromData(data);
     }
 
+    get canManageRoll() {
+        const actor = game.actors.get(this.rolls[0]?.options.character ?? this.speaker?.actor);
+        return this.canUserModify(game.user, 'update') && !!actor?.canUserModify(game.user, 'update');
+    }
+
     get showStressRollButton() {
-        return !this.stressRoll && (this.getFlag('heart', 'show-stress-roll-button') ?? true);
+        return this.canManageRoll && !this.stressRoll && (this.getFlag('heart', 'show-stress-roll-button') ?? true);
     }
 
     get showTakeStressButton() {
-        return !!this.stressRoll && (this.getFlag('heart', 'show-take-stress-button') ?? true);
+        return this.canManageRoll && !!this.stressRoll && !this.falloutRoll &&
+            (this.getFlag('heart', 'show-take-stress-button') ?? true);
     }
 
     get showFalloutRollButton() {
-        return !this.falloutRoll && (this.getFlag('heart', 'show-fallout-roll-button') ?? true);
+        return this.canManageRoll && !!this.stressRoll && !this.falloutRoll &&
+            this.getFlag('heart', 'show-take-stress-button') === false &&
+            (this.getFlag('heart', 'show-fallout-roll-button') ?? true);
     }
 
     get showClearStressButton() {
         const roll = this.falloutRoll;
-        return !!roll && (this.getFlag('heart', 'show-clear-stress-button') ?? (roll.result !== 'no-fallout'));
+        return this.canManageRoll && !!roll && roll.result !== 'no-fallout' &&
+            (this.getFlag('heart', 'show-clear-stress-button') ?? true);
     }
 
     async renderHTML(options) {
@@ -57,7 +66,9 @@ class HeartChatMessage extends ChatMessage {
             html.insertAdjacentHTML('beforeend', content);
         }
 
-        html.addEventListener('click', event => this._onHeartClick(event));
+        html.addEventListener('click', event => this._onHeartClick(event).catch(error => {
+            Hooks.onError('HeartChatMessage#_onHeartClick', error, {log: 'error', notify: 'error'});
+        }));
         for (const item of html.querySelectorAll('.heart .item[data-item-id]')) {
             item.draggable = true;
             item.addEventListener('dragstart', event => {
@@ -94,20 +105,39 @@ class HeartChatMessage extends ChatMessage {
 
         if (!this.isRoll || !target.matches('.dice-roll button')) return;
         event.preventDefault();
+        if (this._heartActionPending) return;
+        if (!this.canManageRoll) return ui.notifications.warn(game.i18n.localize('heart.rolls.no-permission'));
+
+        this._heartActionPending = true;
+        target.disabled = true;
+        try {
+            await this._onRollAction(target.dataset.action);
+        } finally {
+            this._heartActionPending = false;
+            target.disabled = false;
+        }
+    }
+
+    async _onRollAction(action) {
         const {HeartRoll, StressRoll, FalloutRoll} = game.heart.rolls;
         const roll = this.rolls[0];
-        switch (target.dataset.action) {
-            case 'roll-stress':
+        switch (action) {
+            case 'roll-stress': {
                 if (!(roll instanceof HeartRoll) || !this.showStressRollButton) return;
-                await this._addFollowUp(await StressRoll.build({
+                const stress = await StressRoll.build({
                     character: roll.options.character, result: roll.result
-                }), 'stress-roll', 'showStressRoll3dDice');
+                });
+                if (!stress || !this.showStressRollButton) return;
+                await this._addFollowUp(stress, 'stress-roll', 'showStressRoll3dDice');
                 break;
-            case 'take-stress':
+            }
+            case 'take-stress': {
                 if (!this.showTakeStressButton) return;
-                await this.stressRoll.takeStress();
-                await this.setFlag('heart', 'show-take-stress-button', false);
+                const stress = this.stressRoll;
+                const {character, resistance, ignoreProtection} = stress.options;
+                await stress.takeStress(character, resistance, ignoreProtection, this);
                 break;
+            }
             case 'roll-fallout':
                 if (!this.stressRoll || !this.showFalloutRollButton) return;
                 await this._addFollowUp(await FalloutRoll.build({
@@ -122,6 +152,36 @@ class HeartChatMessage extends ChatMessage {
                 return;
         }
         await ui.chat.scrollBottom({popout: true});
+    }
+
+    async updateStress(actor, action, getChanges, resistance) {
+        if (!this.canManageRoll || !actor.canUserModify(game.user, 'update')) {
+            throw new Error(game.i18n.localize('heart.rolls.no-permission'));
+        }
+        // In 14.371 a preUpdate hook can drop just the message from modifyBatch. Claim the card first.
+        const button = `show-${action}-button`;
+        const flags = {[button]: false};
+        if (action === 'take-stress') {
+            flags['stress-resistance'] = resistance;
+            flags['show-fallout-roll-button'] = false;
+        }
+        await this._saveStressFlags(flags);
+
+        try {
+            const changes = getChanges();
+            if (!Object.keys(changes).length) return;
+            if (!await actor.update(changes)) throw new Error(game.i18n.localize('heart.rolls.incomplete-update'));
+        } catch (error) {
+            await this._saveStressFlags({[button]: true});
+            throw error;
+        }
+        if (action === 'take-stress') await this._saveStressFlags({'show-fallout-roll-button': true});
+    }
+
+    async _saveStressFlags(flags) {
+        if (!await this.update({flags: {heart: flags}})) {
+            throw new Error(game.i18n.localize('heart.rolls.incomplete-update'));
+        }
     }
 
     async _addFollowUp(roll, flag, setting) {

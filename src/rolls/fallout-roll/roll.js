@@ -87,11 +87,13 @@ export default class FalloutRoll extends Roll {
     }
 
     async clearStress(msg) {
-        if (this.result === 'no-fallout') return;
+        if (!msg.showClearStressButton) return;
         const actor = game.actors.get(this.options.character || msg.rolls[0].options.character || msg.speaker.actor);
         const minor = this.result === 'minor-fallout';
-        const resistance = minor && (msg.stressRoll?.options.resistance ||
-            await game.heart.applications.RequirementApplication.chooseResistance("clear-stress"));
+        const resistance = minor && await game.heart.applications.RequirementApplication.chooseResistance(
+            'clear-stress', msg.getFlag('heart', 'stress-resistance') || msg.stressRoll?.options.resistance
+        );
+        if (minor && !resistance) return;
         const confirmed = await foundry.applications.api.DialogV2.confirm({
             window: {title: game.i18n.localize('heart.rolls.fallout-roll.confirm-title')},
             content: game.i18n.format(`heart.rolls.fallout-roll.confirm-${minor ? 'minor' : 'major'}`, {
@@ -99,10 +101,15 @@ export default class FalloutRoll extends Roll {
                 resistance: minor ? game.i18n.localize(`heart.resistance.${resistance}`) : ''
             })
         });
-        if (!confirmed) return;
+        if (!confirmed || !msg.showClearStressButton) return;
 
-        const keys = minor ? [resistance] : Object.keys(actor.system.resistances);
-        await actor.update(Object.fromEntries(keys.map(key => [`system.resistances.${key}.value`, 0])));
-        await msg.setFlag('heart', 'show-clear-stress-button', false);
+        await msg.updateStress(actor, 'clear-stress', () => {
+            const keys = minor ? [resistance] : Object.keys(actor.system.resistances);
+            const changes = {};
+            for (const key of keys) {
+                if (actor.system.resistances[key].value) changes[`system.resistances.${key}.value`] = 0;
+            }
+            return changes;
+        });
     }
 }

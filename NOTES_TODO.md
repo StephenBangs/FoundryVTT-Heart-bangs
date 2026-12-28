@@ -19,8 +19,8 @@ How to maintain this file:
 **Issue [#1 — Update to v14 Foundry](https://github.com/StephenBangs/FoundryVTT-Heart-bangs/issues/1)** on branch
 `1-update-to-v14-foundry`. Target: Foundry VTT **Version 14, Release 14.371 (Stable)**.
 
-The incremental port now loads in 14.371. Next: repeat the smoke checklist with a non-GM player, recheck class
-effects in the client, and decide how to distribute the fork. Run `npm test` for every code change.
+The incremental port and review fixes have been smoke-tested in 14.371. Next: repeat the smoke checklist with a
+non-GM player and decide how to distribute the fork. Run `npm test` for every code change.
 
 ## Environment snapshot (2026-12-28, updated same day)
 
@@ -56,17 +56,9 @@ effects in the client, and decide how to distribute the fork. Run `npm test` for
 
 ### Follow-up verification on 14.371
 
-- [ ] Chat actions: prevent repeat stress writes during pending/failed message updates, and check actor and
-      message permissions before changing stress. A delayed flag write allowed one 4-stress card to apply 8 in Node.
-- [ ] Minor fallout: preserve resistance choice on chained Heart rolls; the new path always uses the last
-      preselected stress resistance, even when fallout is assigned to another track.
-- [ ] Class effects: verify the actual roll pool, not just `item.heart_effects`. Foundry reads `item.effects`
-      for transfers; the computed class effects did not reach the actor in the Node reproduction.
-- [ ] Startup: Spanish and Italian have no `heart.versions`; direct enumeration throws in the ready hook.
-- [ ] Nested-item test: mirror v14 recursive `flattenObject` and check the persisted and reloaded child.
-- [ ] Recheck `item.heart_effects` and `actor.heart_effects` in Foundry. Accessing the old document proxy's
-      `effects` threw a read-only property TypeError. The fix passes the Node regression test; browser disconnected
-      on the final reload. Check the equipment group deletion confirmation and chat popout as well.
+- [ ] Verify chat permissions with a second user: players should be able to answer GM roll requests, but not
+      change stress using a card they cannot update. Permission combinations are covered in Node.
+- [ ] Check the equipment group deletion confirmation and chat popout.
 - [ ] Check the integrated browser's Electron version warning separately from Heart (also seen on `/join`).
 
 ### P2 — removed in v16 (plan, not urgent for 14.371)
@@ -96,9 +88,6 @@ Confirm roll behaviour in a running 14.371 world before changing it.
 
 Rolls (`src/rolls/`):
 
-- [ ] Fully absorbed stress still offers Roll Fallout. Reproduced in Node with 4 stress against 5 protection.
-- [ ] `heart-roll/roll.js:21-25` — `difficult_results` maps a 1 to `critical_failure` (double stress); book p. 77
-      says 1–9 is a plain failure on the difficult table.
 - [ ] `heart-roll/roll.js:147-158` — every selected helper adds a D10; book requires the helper to have a relevant
       skill or domain (and helpers share the stress). Acceptable as table honour-system, or filter by actor data.
 - [ ] `item-roll/roll.js:27` — `stepDecrease` uses `index > 1`, so a d6 can't step down to d4 (likely off-by-one;
@@ -137,15 +126,29 @@ Sheets / templates:
 - [x] Create and open all nine Heart item types; drop class/calling onto a character; add a nested class ability.
 - [x] Compendiums open and show localized names; import a class and a calling onto a character.
 - [x] Heart roll → Roll Stress → Take Stress → Roll Fallout → Clear Stress chat flow.
-- [ ] Roll results match the book (p. 77), incl. a Risky/Dangerous roll whose pool is reduced to zero dice.
+- [x] Exhausted Risky/Dangerous pools use the difficult table; normal 1 still doubles stress.
+- [ ] Verify the remaining normal roll outcomes (p. 77) with a player.
 - [x] Roll request from the character sheet and from the macro compendium.
 - [x] Startup dialog and system settings (opt-out covered by Node).
 - [ ] A second (player) user connecting from another machine.
 
 ## Completed log
 
+- **2026-12-28** — `#1` / `1-update-to-v14-foundry`: Review fixes passed all 17 Node cases on dev and production
+  builds and `npx eslint src dev-utils tests`. CI's `.nvmrc` is tracked. Startup tested with all four built
+  languages, including English changelog fallback for Spanish and Italian.
+- **2026-12-28** — `#1` / `1-update-to-v14-foundry`: *Verified in 14.371* that `preUpdateChatMessage` can veto
+  only the card in `modifyBatch`, leaving the actor changed. The fix saves the card first: a veto left Blood at 2,
+  two clicks applied 4 minus 1 protection once (2 → 5), and an actor veto restored the action. A failed final
+  save reports an error without re-enabling Take Stress; roll fallout from the character sheet if needed.
+- **2026-12-28** — `#1` / `1-update-to-v14-foundry`: *Verified in 14.371* that 4 stress vs 5 protection offers
+  no fallout. Canceling preparation left the card usable. Minor fallout suggested Blood but allowed Mind
+  (Blood 5, Mind 8 → Blood 5, Mind 0); major cleared all stress. Exhausted Risky/Dangerous 1 now fails normally.
+- **2026-12-28** — `#1` / `1-update-to-v14-foundry`: *Verified in 14.371* class traits via `allApplicableEffects`:
+  Hunt and Cursed changed the pool from one to three dice without changing stored checkboxes. Both effect
+  collections contained the same two IDs. A nested ability survived parent update and reconstruction.
 - **2026-12-28** — `#1` / `1-update-to-v14-foundry`: Reviewed the v14 port and testing changes. All 10 Node
-  tests and ESLint passed; additional Node probes and installed v14 source checks identified the follow-ups above.
+  tests and ESLint passed; additional Node probes and installed v14 source checks identified review follow-ups.
 - **2026-12-28** — `#1` / `1-update-to-v14-foundry`: Added `npm test` (Node test runner, jsdom, Handlebars),
   Node 24 CI/release checks, and required companion tests in `AGENTS.md`. Ten cases pass on dev and production builds.
 - **2026-12-28** — `#1` / `1-update-to-v14-foundry`: *Verified in 14.371* that the old `init` failed reading
@@ -158,7 +161,7 @@ Sheets / templates:
   `system.changes` and isolated computed properties from read-only Foundry fields (Node-tested).
 - **2026-12-28** — `#1` / `1-update-to-v14-foundry`: *Verified in 14.371* `{1d10[base]}dh1kh` produced 0
   and `{}dhInfinitykh` failed parsing. Exhausted Risky/Dangerous pools now roll a D10 (maximized: 10, cost);
-  Impossible uses a constant 0 (failure, no dice). The separate difficult-table discrepancy on 1 remains open.
+  Impossible uses a constant 0 (failure, no dice). The difficult-table discrepancy on 1 was fixed in review.
 - **2026-12-28** — `#1` / `1-update-to-v14-foundry`: Added rules context. Cross-checked the OCR'd 2026 Delve
   Edition rulebook/quickstart against the PDF text layer and patched the local (gitignored) markdown; created
   `.github/instructions/heart_game_rules.instructions.md`; audited rolls, pack data and the character sheet against

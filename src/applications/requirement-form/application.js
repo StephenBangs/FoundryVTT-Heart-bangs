@@ -12,21 +12,28 @@ export default class RequirementApplication extends HeartApplication {
         return 'requirement'
     }
 
-    static build({requirements, callback, type}) {
+    static build({requirements, callback, onCancel, type}) {
         new this({}, {
             type,
             requirements,
-            callback
+            callback,
+            onCancel
         }).render(this);
     }
 
-    static chooseResistance(type) {
+    static chooseResistance(type, selected) {
         const options = Object.fromEntries(game.heart.resistances.map(id => [id, game.i18n.localize(`heart.resistance.${id}`)]));
         return new Promise(resolve => this.build({
             type,
-            requirements: {resistance: {options}},
-            callback: ({resistance}) => resolve(resistance)
+            requirements: {resistance: {options, value: selected}},
+            callback: ({resistance}) => resolve(resistance),
+            onCancel: () => resolve(null)
         }));
+    }
+
+    async close(options) {
+        this.options.onCancel?.();
+        return super.close(options);
     }
     
     activateListeners(html) {
@@ -49,8 +56,9 @@ export default class RequirementApplication extends HeartApplication {
                 return map;
             }, {});
 
+            this.options.onCancel = undefined;
             this.options.callback(output);
-            this.close()
+            await this.close();
         });
     }
 }

@@ -52,9 +52,7 @@ export default {
                 }
 
                 if (name === 'effects') {
-                    return actor.items.reduce((o, item) => {
-                        return o.concat(item.transferredEffects);
-                    }, []);
+                    return Array.from(actor.allApplicableEffects()).filter(effect => effect.parent !== actor);
                 }
 
                 if (name === 'resources') {

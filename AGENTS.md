@@ -162,8 +162,9 @@ Ordering gotchas:
   updates, roll outcomes), not just implementation details. Keep shared fixtures small and isolated.
 - After a build, `node --test tests/rolls.test.js` runs one file quickly. **Rebuild after source changes**:
   tests read `dist/`, not `src/`. Both CI workflows run `node --test` after assembling the production build.
-- Tests use deterministic dice and don't emulate Foundry's parser, persistence, permissions or full UI. For
-  Foundry-specific changes also run the relevant smoke checks below and record results or blockers in `NOTES_TODO.md`.
+- Tests use deterministic dice, in-memory document updates, simple ownership checks and effect overrides. They
+  don't emulate Foundry's parser, server persistence, multiplayer or full UI. For Foundry-specific changes also
+  run the relevant smoke checks below and record results or blockers in `NOTES_TODO.md`.
 
 1. `npm test` must succeed for code changes. It replaces a separate `npm run build-local` check.
 2. In-Foundry tests via the [Quench](https://github.com/Ethaks/FVTT-Quench) module: non-production builds register

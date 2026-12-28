@@ -11,6 +11,12 @@ class HeartActor extends Actor {
         return this._proxy;
     }
 
+    *allApplicableEffects() {
+        yield* super.allApplicableEffects();
+        // Foundry only transfers persisted item effects. Class traits are derived from the current class.
+        if (this.type === 'character') yield* this.proxy.class?.proxy.effects ?? [];
+    }
+
     get heart_effects() {
         if(this.proxy !== undefined) {
             const effects = new Collection(this.effects.entries());

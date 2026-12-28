@@ -77,6 +77,7 @@ export default class StressRoll extends Roll {
                         foundry.utils.mergeObject(buildData, moreData)
                         resolve(this._build(buildData, data, options));
                     },
+                    onCancel: () => resolve(null),
                     type: 'prepare-stress-roll',
                 });
             } else {
@@ -135,21 +136,24 @@ export default class StressRoll extends Roll {
         return foundry.applications.handlebars.renderTemplate(chatOptions.template ?? this.constructor.CHAT_TEMPLATE, chatData);
     }
 
-    async takeStress(character, resistance='', ignoreProtection=false) {
+    async takeStress(character, resistance, ignoreProtection, message) {
         resistance = resistance || this.options.resistance ||
             await game.heart.applications.RequirementApplication.chooseResistance("take-stress");
-        return this.applyStress(character || this.options.character, resistance, ignoreProtection || this.options.ignoreProtection);
+        if (!resistance || (message && !message.showTakeStressButton)) return;
+        return this.applyStress(character || this.options.character, resistance,
+            ignoreProtection || this.options.ignoreProtection, message);
     }
 
-    applyStress(character, resistance, ignoreProtection) {
-      const actor = game.actors.get(character);
-      const updateData = {};
-      const actorResistance = actor.system.resistances[resistance];
-      const resistanceProtection = ignoreProtection ? 0 : actorResistance.protection
-      const total = this.total;
-      if (total == null) throw new Error('heart | Cannot apply an unevaluated stress roll');
-      const newResistanceValue = (actorResistance.value || 0) + Math.max(0, parseInt(total) - resistanceProtection);
-      updateData[`system.resistances.${resistance}.value`] = newResistanceValue;
-      return actor.update(updateData);
+    applyStress(character, resistance, ignoreProtection, message) {
+        if (this.total == null) throw new Error('heart | Cannot apply an unevaluated stress roll');
+        const actor = game.actors.get(character);
+        const getChanges = () => {
+            const track = actor.system.resistances[resistance];
+            const amount = Math.max(0, this.total - (ignoreProtection ? 0 : track.protection));
+            return amount ? {[`system.resistances.${resistance}.value`]: track.value + amount} : {};
+        };
+        if (message) return message.updateStress(actor, 'take-stress', getChanges, resistance);
+        const changes = getChanges();
+        return Object.keys(changes).length ? actor.update(changes) : actor;
     }
 }

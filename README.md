@@ -18,7 +18,7 @@ This is a simplistic implementation of [Heart - The City Beneath](https://rowanr
     * Beats, Equipment, Resources, Abilities, Fallout, Skills, Domains
     * Notes
 * Multiline inputs use FoundryVTT's inbuilt rich text editor
-* Skills can be checked, as expected
+* A character's class grants its core skill and domain while equipped. Other skills and domains can be checked manually.
 * Resistances and Protections can be increased and decreased by clicking on the boxes.
 * Rollable buttons (and macros for the GM) in character sheets for rolling, stress and fallout.
 * Clickable chat messages to perform rolls.
@@ -66,6 +66,9 @@ Again, this might result in chat messages like:
 ![Success roll](readme-imgs/heartrollsuccess.png)
 ![Failure roll](readme-imgs/heartrollfailure.png)
 
+If Risky or Dangerous removes the whole pool, the replacement D10 gives a failure on 1–9 and success at a cost
+on 10. A 1 on this die does not double stress.
+
 ### Stress
 
 We also can manage stress rolls.
@@ -86,13 +89,15 @@ which might result in:
 
 ![Stress chat message](readme-imgs/heartstressresult.png)
 
-You can then "Take Stress" by clicking the new button. This applies the stress to the character's appropriate resistance.
+Click "Take Stress" to apply the roll to the chosen resistance. If protection absorbs the whole roll, the card
+ends without a fallout check, even if the character already has stress. Follow-up buttons require permission to
+update both the character and the chat message. A GM can resolve a card that a player cannot edit.
 
 ![Take Stress button](readme-imgs/hearttakestressbutton.png)
 
 ### Fallout
 
-We also can manage fallout rolls. Stress rolls can be made with the following: 
+When a character takes stress, use "Roll Fallout" on the chat card. You can also roll fallout with the following:
 * "Roll Fallout" button in a Character sheet
 * "Prepare Fallout Roll" Macro
 
@@ -100,7 +105,8 @@ An example chat message as a result:
 
 ![Fallout Chat Message](readme-imgs/heartrollfallout.png)
 
-You will get a result and an accompanying button to clear the appropriate stress:
+For minor fallout, choose which resistance to clear and confirm. The last resistance used on the card is
+preselected, but you can change it. Major fallout clears all resistances after confirmation.
 
 ![Fallout Result Message](readme-imgs/heartfalloutresult.png)
 
@@ -109,7 +115,7 @@ You will get a result and an accompanying button to clear the appropriate stress
 If you're considering writing a translation, firstly: thank you! You can provide translation by submitting a pull request.
 
 You can find the English translation at `lang/en.json`, and I encourage you to use this as a base for your translation efforts.
-Don't feel the pressure to translate version info though!
+Version info is optional. The startup dialog uses the English changelog when a translation omits it.
 
 ## Contributing
 It is not recommended to develop on the instance on Foundry you run games from. If you need help installing another version of Foundry or a dev environment this isn't the guide for that.

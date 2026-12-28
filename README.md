@@ -1,11 +1,13 @@
 # Heart - The City Beneath
 
 > **About this fork:** this is a fork of [hitcherland/FoundryVTT-Heart](https://github.com/hitcherland/FoundryVTT-Heart)
-> (last updated September 2024, built for Foundry v12). The goal of this fork is to make the system work on
-> **Foundry VTT v14 (Release 14.371)**. See issue [#1](https://github.com/StephenBangs/FoundryVTT-Heart-bangs/issues/1).
+> (last updated September 2024, built for Foundry v12). This fork targets **Foundry VTT v14** and has been
+> smoke-tested on **14.371**. See issue [#1](https://github.com/StephenBangs/FoundryVTT-Heart-bangs/issues/1).
 >
 > - [`NOTES_TODO.md`](./NOTES_TODO.md) has the current status, the migration backlog, and a log of completed work.
 > - [`AGENTS.md`](./AGENTS.md) explains the architecture, build, and test workflow for AI agents and contributors.
+> - [`.github/instructions/heart_game_rules.instructions.md`](./.github/instructions/heart_game_rules.instructions.md)
+>   summarizes the game rules (paraphrased) and maps them to the code, pack data, and character sheet.
 
 This is a simplistic implementation of [Heart - The City Beneath](https://rowanrookanddecard.com/product/heart-the-city-beneath-rpg/) for [FoundryVTT](https://foundryvtt.com/) . It provides a character sheet based on the one provided inside Heart. Includes a number of useful dynamic tools for rolling and assessing results.
 ## Features
@@ -116,11 +118,15 @@ To test your changes (requires Node.js 24+):
 
 ```shell
 npm ci
-npm run build-local
+npm test
 ```
 
-This builds the system into `dist/`. Copy or symlink `dist/` into your Foundry Data folder as `Data/systems/heart`,
+`npm test` builds the system into `dist/` and runs Node's built-in test runner against the bundle without
+requiring Foundry. Add or update tests alongside code changes. Use `npm run build-local` to build without testing.
+
+Copy or symlink `dist/` into your Foundry Data folder as `Data/systems/heart`,
 then start Foundry and create a world using the Heart system. The build does not install into Foundry for you.
+Do not use Foundry’s system updater for this local build: the update URL still points to the upstream project.
 
 See [`AGENTS.md`](./AGENTS.md) for the full build/test workflow (including WSL notes and build-order gotchas) and
 [`NOTES_TODO.md`](./NOTES_TODO.md) for what is currently being worked on.

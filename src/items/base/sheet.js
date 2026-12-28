@@ -2,7 +2,7 @@ import sheetHTML from './sheet.html';
 import HeartSheetMixin from '../../common/sheet';
 import './preview.sass';
 
-export default class HeartItemSheet extends HeartSheetMixin(ItemSheet) {
+export default class HeartItemSheet extends HeartSheetMixin(foundry.appv1.sheets.ItemSheet) {
     static get type() { return 'base'; }
 
     static get defaultOptions() {

@@ -1,7 +1,7 @@
 export default {
     'character': function Character(actor) {
-        return new Proxy(actor, {
-            get(actor, name, proxy) {
+        return new Proxy({}, {
+            get(_, name) {
                 if (name === 'totalStress') {
                     return Object.values(actor.system.resistances).reduce((sum, resistance) => {
                         return sum + resistance.value;

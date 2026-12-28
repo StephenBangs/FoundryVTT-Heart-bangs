@@ -2,7 +2,7 @@ import './sheet.sass';
 import sheetHTML from './sheet.html';
 import HeartSheetMixin from '../../common/sheet';
 
-export default class HeartActorSheet extends HeartSheetMixin(ActorSheet) {
+export default class HeartActorSheet extends HeartSheetMixin(foundry.appv1.sheets.ActorSheet) {
     static get type() { return 'base'; }
 
     get template() {
@@ -76,9 +76,7 @@ export default class HeartActorSheet extends HeartSheetMixin(ActorSheet) {
           }
 
           const roll = game.heart.rolls.ItemRoll.build({item}, {}, rollOptions);
-          roll.evaluateSync();
-
-          roll.toMessage({
+          await roll.toMessage({
               flavor: `${localizeHeart(item.name)} (<span class="item-type">${item.type}</span>)`,
               speaker: {actor: this.actor.id}
           });
@@ -158,7 +156,7 @@ export default class HeartActorSheet extends HeartSheetMixin(ActorSheet) {
         if (li.dataset.effectId) {
             const effect = this.actor.heart_effects.get(li.dataset.effectId);
             dragData.type = "ActiveEffect";
-            dragData.data = effect.data;
+            dragData.data = effect.toObject();
         }
 
         // Set data transfer

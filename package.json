@@ -4,6 +4,7 @@
   "description": "A red wet heaven slumbers fitful under the city of Spire. A FoundryVTT system for Heart - The City Beneath. Purchase at https://rowanrookanddecard.com/product/heart-the-city-beneath-rpg/",
   "main": "src/index.js",
   "scripts": {
+    "test": "npm run build-local && node --test",
     "copy-static": "cp -r LICENSE ./static/* ./dist",
     "build-local": "npm run build-code && npm run build-manifest -- 0.8.6 && npm run build-packs && npm run build-template && npm run copy-static",
     "build-code": "webpack --mode development",
@@ -23,6 +24,8 @@
     "eslint": "^7.29.0",
     "gh-pages": "^3.2.3",
     "glob": "^10.3.4",
+    "handlebars": "^4.7.10",
+    "jsdom": "^26.1.0",
     "sass": "^1.35.1",
     "sass-loader": "^12.1.0",
     "style-loader": "^3.0.0",

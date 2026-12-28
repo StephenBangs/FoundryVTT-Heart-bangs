@@ -260,15 +260,14 @@ Promise.all(paths.map((filename) => {
     });
 
     if(json.packs.find((e) => e.name === type) === undefined) {
-        console.warn(`Adding ${type}.db to system.json`);
+        console.warn(`Adding ${type} to system.json`);
         json.packs.push(
             {
                 "name": type,
                 "label": type.replace(/\w\S*/g, function (txt) { return txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase(); }),
                 "system": "heart",
-                "path": `./packs/${type}.db`,
-                "type": "Item",
-                "entity": "Item",
+                "path": `./packs/${type}`,
+                "type": "Item"
             });
     }
 

@@ -27,14 +27,15 @@ class HeartItem extends Item {
     }
 
     get heart_effects() {
-        if (this.proxy !== undefined && this.proxy.effects !== undefined) {
-            const effects = new Collection(super.effects.entries());
-            this.proxy.effects.forEach(effect => {
+        const extraEffects = this.proxy?.effects;
+        if (extraEffects) {
+            const effects = new Collection(this.effects.entries());
+            extraEffects.forEach(effect => {
                 effects.set(effect.id, effect);
             });
             return effects;
         } else {
-            return super.effects;
+            return this.effects;
         }
     }
 
@@ -154,7 +155,7 @@ class HeartItem extends Item {
             update[child.id] = childData;
         });
 
-        return this.update(flattenObject({
+        return this.update(foundry.utils.flattenObject({
             'system.children': update
         }), {
             render: true
@@ -284,14 +285,15 @@ export function initialise() {
     console.log('heart | Assigning new Item documentClass');
     CONFIG.Item.documentClass = HeartItem;
     console.log('heart | Registering item sheets');
-    Items.unregisterSheet('core', ItemSheet);
+    const {DocumentSheetConfig} = foundry.applications.apps;
+    DocumentSheetConfig.unregisterSheet(Item, 'core', foundry.appv1.sheets.ItemSheet);
     sheetModules.forEach((module) => {
 
         const data = module.data;
         let Sheet;
         if (module.default !== undefined) {
             Sheet = module.default;
-        } else if (data.sheet instanceof ItemSheet) {
+        } else if (data.sheet instanceof foundry.appv1.sheets.ItemSheet) {
             Sheet = data.sheet
         } else {
             Sheet = ItemSheetFactory(data);
@@ -316,7 +318,7 @@ export function initialise() {
         if (type === 'base') return;
 
         CONFIG.Item.typeLabels[type] = `heart.${type}.label-single`;
-        Items.registerSheet('heart', Sheet, {
+        DocumentSheetConfig.registerSheet(Item, 'heart', Sheet, {
             types: [type],
             makeDefault: true,
             label: `heart.${type}.label-single`

@@ -19,6 +19,15 @@ export default class RequirementApplication extends HeartApplication {
             callback
         }).render(this);
     }
+
+    static chooseResistance(type) {
+        const options = Object.fromEntries(game.heart.resistances.map(id => [id, game.i18n.localize(`heart.resistance.${id}`)]));
+        return new Promise(resolve => this.build({
+            type,
+            requirements: {resistance: {options}},
+            callback: ({resistance}) => resolve(resistance)
+        }));
+    }
     
     activateListeners(html) {
         super.activateListeners(html);

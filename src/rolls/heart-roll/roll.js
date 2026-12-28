@@ -146,7 +146,7 @@ export default class HeartRoll extends Roll {
             
         helpers = helpers.filter(x => x !== character);
 
-        let formula_terms = [];
+        const formula_terms = [];
         [
             game.i18n.localize('heart.rolls.roll.base'),
             skill ? game.i18n.localize(`heart.skill.${skill}`) : undefined,
@@ -158,16 +158,15 @@ export default class HeartRoll extends Roll {
         });
 
 
-        if(difficulty === 'impossible') {
-            formula_terms = [];
-        }
-
         const difficulty_reduction = difficulty_reductions[difficulty];
-        const difficulty_modifier = difficulty_reduction > 0 ? `dh${difficulty_reduction}` : ''
-        const formula = `{${formula_terms.join(', ')}}${difficulty_modifier}kh`;
+        const difficult = formula_terms.length <= difficulty_reduction;
+        const difficulty_modifier = difficulty_reduction > 0 ? `dh${difficulty_reduction}` : '';
+        // An empty pool is invalid in v14, and dropping every die would yield 0.
+        let formula = `{${formula_terms.join(', ')}}${difficulty_modifier}kh`;
+        if (difficult) formula = difficulty === 'impossible' ? '0' : '1d10';
 
         options.character = character;
-        options.result_set = formula_terms.length > difficulty_reduction ? 'normal' : 'difficult';
+        options.result_set = difficult ? 'difficult' : 'normal';
         options.skill = skill;
         options.domain = domain;
         options.mastery = mastery;
@@ -194,18 +193,10 @@ export default class HeartRoll extends Roll {
     }
 
     async render(chatOptions = {}) {
-        chatOptions = foundry.utils.mergeObject({
-            user: game.user.id,
-            flavor: null,
-            template: this.constructor.CHAT_TEMPLATE,
-            blind: false
-        }, chatOptions);
-        const isPrivate = chatOptions.isPrivate;
-
-        const showStressRollButton = chatOptions.showStressRollButton !== undefined ? chatOptions.showStressRollButton : false;
+        const {isPrivate, message, showStressRollButton = message?.showStressRollButton ?? false} = chatOptions;
 
         // Execute the roll, if needed
-        if (!this._evaluated) await this.evaluateSync();
+        if (!this._evaluated) await this.evaluate();
 
         const description = game.i18n.format('heart.rolls.roll.description(difficulty,count)', {
             difficulty: game.i18n.localize(`heart.difficulty.${this.options.difficulty}`),
@@ -218,7 +209,7 @@ export default class HeartRoll extends Roll {
             description: isPrivate ? '???' : description,
             formula: isPrivate ? "???" : this._formula,
             flavor: isPrivate ? null : chatOptions.flavor,
-            user: chatOptions.user,
+            user: chatOptions.user ?? game.user.id,
             tooltip: isPrivate ? "" : await this.getTooltip(),
             showStressRollButton: isPrivate ? false : showStressRollButton && stress_results.includes(this.result),
             total: isPrivate ? "?" : this.total,
@@ -226,42 +217,16 @@ export default class HeartRoll extends Roll {
         };
 
         // Render the roll display template
-        return renderTemplate(chatOptions.template, chatData);
+        return foundry.applications.handlebars.renderTemplate(chatOptions.template ?? this.constructor.CHAT_TEMPLATE, chatData);
     }
 
     async getTooltip() {
         const parts = this.dice.map(d => d.getTooltipData());
         const kept = this.dice.findIndex(d => d.total == this.total);
-        return renderTemplate(this.constructor.TOOLTIP_TEMPLATE, {
+        return foundry.applications.handlebars.renderTemplate(this.constructor.TOOLTIP_TEMPLATE, {
             kept,
             parts 
         });
     }
 
-    static activateListeners(html) {
-        html.on('click', '.heart-roll [data-action=roll-stress]', async function(ev) {
-            const target = $(ev.currentTarget);
-            const msgElement = target.closest('.chat-message');
-            const messageId = msgElement.data('messageId');
-            const msg = game.messages.get(messageId);
-            const roll = msg.rolls[0];
-            
-            if (!roll._evaluated) await this.evaluate();
-            const stressRoll = await game.heart.rolls.StressRoll.build({
-                character: roll.options.character,
-                result: roll.result,
-            }, msg);
-
-            await stressRoll.evaluate();
-            if (game.dice3d && game.settings.get('heart', 'showStressRoll3dDice')) {
-              await game.dice3d.showForRoll(stressRoll, game.user, true);
-            }
-
-            await msg.setStressRoll(stressRoll);
-            msg.showStressRollButton = false;
-
-            await ui.chat.updateMessage(msg, true);
-            ui.chat.scrollBottom();
-        });
-    }
 }

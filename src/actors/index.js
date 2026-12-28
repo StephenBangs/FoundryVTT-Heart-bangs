@@ -13,13 +13,13 @@ class HeartActor extends Actor {
 
     get heart_effects() {
         if(this.proxy !== undefined) {
-            const effects = new Collection(super.effects.entries());
+            const effects = new Collection(this.effects.entries());
             this.proxy.effects.forEach(effect => {
                 effects.set(effect.id, effect);
             });
             return effects;
         } else {
-            return super.effects;
+            return this.effects;
         }
     }
 
@@ -45,7 +45,8 @@ HeartActor.proxies = {};
 
 export function initialise() {
     console.log('heart | Registering actor sheets');
-    Actors.unregisterSheet('core', ActorSheet);
+    const {DocumentSheetConfig} = foundry.applications.apps;
+    DocumentSheetConfig.unregisterSheet(Actor, 'core', foundry.appv1.sheets.ActorSheet);
 
     sheet_modules.forEach(function(module) {
         const Sheet = module.default;
@@ -65,7 +66,7 @@ export function initialise() {
 
         if(type === 'base') return;
 
-        Actors.registerSheet('heart', Sheet, {
+        DocumentSheetConfig.registerSheet(Actor, 'heart', Sheet, {
             types: [type],
             makeDefault: true,
             label: `heart.${type}`

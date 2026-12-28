@@ -19,62 +19,55 @@ How to maintain this file:
 **Issue [#1 — Update to v14 Foundry](https://github.com/StephenBangs/FoundryVTT-Heart-bangs/issues/1)** on branch
 `1-update-to-v14-foundry`. Target: Foundry VTT **Version 14, Release 14.371 (Stable)**.
 
-Next step: get the system loading in a Foundry 14.371 test world and record the real console errors, starting with
-the P0 items below.
+The incremental port now loads in 14.371. Next: repeat the smoke checklist with a non-GM player, recheck class
+effects in the client, and decide how to distribute the fork. Run `npm test` for every code change.
 
-## Environment snapshot (2026-12-28)
+## Environment snapshot (2026-12-28, updated same day)
 
-- Dev shell: WSL2, Ubuntu 24.04. **No Linux Node installed** — `npm` on PATH resolves to the Windows install
-  (`/mnt/c/Program Files/nodejs`, Node v23.10.0). Install Linux Node 24 via nvm before building in WSL.
-- Build *verified* with a portable Node **24.24.0** / npm 11.21.3: `npm ci`, `npm run build-local`,
-  `npm run build-prod`, and `npx eslint src dev-utils` all succeed.
-- Foundry desktop app **14.371.0** (bundled Node 24) is installed on the Windows side; its Data folder
+- Dev shell: WSL2, Ubuntu 24.04, default **NAT** networking (no `.wslconfig`; WSL IP 172.31.x.x).
+- Linux **Node 24.24.0** / npm 11 installed via **nvm** (`~/.nvm`), plus global `pm2`. Non-login shells may still
+  resolve the Windows `npm` (`/mnt/c/Program Files/nodejs`, Node v23.10.0) first — run builds via
+  `bash -lc 'source ~/.nvm/nvm.sh && …'` or check `which node npm`.
+- Build *verified* with Node **24.24.0** / npm 11: `npm ci`, `npm run build-local`, `npm run build-prod`, and
+  `npx eslint src dev-utils` all succeed.
+- Foundry **Node.js build 14.371** installed in WSL at `~/foundry` with data at `~/foundryuserdata`; *verified* it
+  starts with `node ~/foundry/resources/app/main.js --dataPath=$HOME/foundryuserdata` (port 30000; UPnP mapping fails,
+  see notes at the bottom). The `heart-smoke-47d8` test world was used for #1 with `--port=30147 --noupnp`.
+  The server is stopped. Its test installation is a copy, not a symlink; rebuild and deploy before retesting.
+- Foundry desktop app **14.371.0** (bundled Node 24) is also installed on the Windows side; its Data folder
   (`%LOCALAPPDATA%\FoundryVTT\Data`) has no systems or worlds yet. `options.json`: port 30000, UPnP on.
 - Sibling clone of the original upstream repo exists at `~/FoundryVTT-Heart` (`hitcherland/FoundryVTT-Heart`, `main`).
+- Rulebook PDFs, OCR markdown and sheet PNGs live in `heart_game_pdf_and_md/` (**gitignored**, copyrighted — never
+  commit). The OCR markdown was patched against the PDF text layer; originals are not kept in the repo.
+  Rules summary for agents: [`.github/instructions/heart_game_rules.instructions.md`](./.github/instructions/heart_game_rules.instructions.md).
 
 ## Open decisions (need Stephen's input)
 
 1. **Where to host games.** Recommendation: run the **Windows desktop app** for hosting (already on 14.371, UPnP
    enabled, no Node install, no WSL→Windows port forwarding, doesn't stop when WSL idles). Keep **WSL for
-   development**, deploying `dist/` into the Windows Data folder with `rsync`. Hosting inside WSL is possible but needs
-   Linux Node 24, the Foundry Node.js build, and port forwarding (WSL2 NAT or mirrored networking).
-2. **Migration strategy.**
-   - (a) Patch this codebase incrementally until it runs cleanly on 14.371 (smallest change; deprecation shims buy
-     time until v15/v16), or
-   - (b) Port/adopt upstream's `origin/heart-2026` rewrite (DataModels, `documentTypes`, no webpack, targets v13) and
-     bring it to v14, or
-   - (c) Cherry-pick from community forks `rmgodoy/FoundryVTT-Heart` (claims v14) / `CyricPL/FoundryVTT-Heart` (v13).
-   - Suggested: start with (a) to get a playable game quickly, while evaluating (c) for ready-made fixes.
-3. **Release/distribution.** Whether to publish releases from this fork (manifest URLs currently point upstream) or
+   development**, deploying `dist/` into the Windows Data folder with `rsync`. The Foundry Node.js server is now also
+   installed in WSL (`~/foundry`) and is fine for local testing; hosting friends from it additionally needs
+   Windows→WSL port forwarding (`netsh interface portproxy` or WSL `networkingMode=mirrored`), a Windows Firewall
+   rule, and a router port forward, because UPnP can't work from behind WSL's NAT.
+2. **Release/distribution.** Whether to publish releases from this fork (manifest URLs currently point upstream) or
    just install from a local build.
 
 ## Backlog — Issue #1 (v14 migration)
 
-### P0 — likely to break on load or core gameplay (*static*, confirm in Foundry)
+### Follow-up verification on 14.371
 
-- [ ] `src/index.js:81-87` — `Compendium.defaultOptions` is `undefined` in v14 (`Compendium` is now an
-      ApplicationV2 with `DEFAULT_OPTIONS`), so `_compendium_opts.template` throws inside the `init` hook **before**
-      templates, sheets, rolls, and chat classes are registered. Probably the first fatal error. Remove the override
-      or reimplement `src/templates/apps/compendium.html` (localized pack entry names) for AppV2.
-- [ ] `src/chat-messages/index.js:183-213,252-253` — `renderChatLog`/`renderChatPopout` now pass an `HTMLElement`,
-      not jQuery; `html.on(...)`/`html.find(...)` throw, so roll-request buttons and item "view" links in chat are dead.
-- [ ] `src/rolls/index.js:22-24` and `static activateListeners` in `src/rolls/heart-roll/roll.js:241`,
-      `src/rolls/stress-roll/roll.js:189`, `src/rolls/fallout-roll/roll.js:157` — same jQuery-on-HTMLElement issue
-      breaks the Roll Stress / Take Stress / Roll Fallout / Clear Stress chat buttons.
-- [ ] `src/items/index.js:157` — bare global `flattenObject` no longer exists → `ReferenceError` in
-      `HeartItem.addChildren` (adding nested children to classes/callings). Use `foundry.utils.flattenObject`.
-- [ ] `src/chat-messages/index.js:250` — `TextEditor = HeartTextEditor` reassigns a global, but v14 enriches via
-      `CONFIG.ux.TextEditor`; the inline item-preview override is likely ineffective. Consider
-      `CONFIG.ux.TextEditor = HeartTextEditor`.
-
-### P1 — works in v14 with deprecation warnings, removed in v15
-
-- [ ] Namespaced globals: `renderTemplate` (`src/index.js:213`, `src/chat-messages/index.js:158`, rolls),
-      `Tabs` (`src/index.js:228`), `ActorSheet`/`ItemSheet`/`Actors`/`Items` (`src/actors/index.js:48,68`,
-      `src/items/index.js:287,319`, sheet base classes).
-- [ ] `HeartChatMessage#getHTML` (`src/chat-messages/index.js:118`) → `renderHTML` returning an `HTMLElement`.
-- [ ] `CONST.ACTIVE_EFFECT_MODES` in `src/items/class/proxy.js:14,28` (Active Effects V2 in v14).
-- [ ] Startup dialog (`src/index.js:207-236`): `Dialog` + `Tabs` → `DialogV2` or a small ApplicationV2.
+- [ ] Chat actions: prevent repeat stress writes during pending/failed message updates, and check actor and
+      message permissions before changing stress. A delayed flag write allowed one 4-stress card to apply 8 in Node.
+- [ ] Minor fallout: preserve resistance choice on chained Heart rolls; the new path always uses the last
+      preselected stress resistance, even when fallout is assigned to another track.
+- [ ] Class effects: verify the actual roll pool, not just `item.heart_effects`. Foundry reads `item.effects`
+      for transfers; the computed class effects did not reach the actor in the Node reproduction.
+- [ ] Startup: Spanish and Italian have no `heart.versions`; direct enumeration throws in the ready hook.
+- [ ] Nested-item test: mirror v14 recursive `flattenObject` and check the persisted and reloaded child.
+- [ ] Recheck `item.heart_effects` and `actor.heart_effects` in Foundry. Accessing the old document proxy's
+      `effects` threw a read-only property TypeError. The fix passes the Node regression test; browser disconnected
+      on the final reload. Check the equipment group deletion confirmation and chat popout as well.
+- [ ] Check the integrated browser's Electron version warning separately from Heart (also seen on `/join`).
 
 ### P2 — removed in v16 (plan, not urgent for 14.371)
 
@@ -85,13 +78,8 @@ the P0 items below.
 
 ### Tooling / packaging
 
-- [ ] Set `compatibility` in `foundryvtt.config.js` (currently `minimum: "12", verified: "12"`) once verified on 14.371.
-- [ ] Remove the obsolete `entity` key from pack entries (`src/manifest.json`, `dev-utils/build-packs.js:271`).
-- [ ] Confirm the legacy NeDB `static/packs/macros.db` still loads/migrates in v14 (else convert to LevelDB source).
 - [ ] Pack `_id`s are random on every build (`dev-utils/build-packs.js:7`); consider stable IDs so compendium links
       and re-imports survive rebuilds (relevant to v14's stricter `keepId` duplicate checks).
-- [ ] Pin Node 24 (`.nvmrc` and/or `engines` in `package.json`) and set `node-version` in
-      `.github/workflows/*.yml` (currently unset; `actions/*@v3`).
 - [ ] Add a `deploy`/copy script for the WSL → Windows Foundry Data folder workflow.
 - [ ] `dev-utils/build-manifest.js:20-23` — `url`/`manifest`/`download`/`readme` point at `hitcherland/FoundryVTT-Heart`;
       also it reads `config.author` but the config defines `authors`.
@@ -100,19 +88,196 @@ the P0 items below.
 - [ ] `npm audit` reports 46 vulnerabilities in dev dependencies (webpack 5.88, webpack-cli 4, eslint 7, etc.);
       consider upgrading the toolchain after the system runs on v14.
 
+### Rules fidelity — code/data vs the 2026 Delve Edition rulebook (*static*, from the 2026-12-28 cross-check)
+
+Decision (Stephen): **the 2026 book wins**; fix these in dedicated, scoped changes (not mixed into v14 API work).
+Rules context: [`.github/instructions/heart_game_rules.instructions.md`](./.github/instructions/heart_game_rules.instructions.md).
+Confirm roll behaviour in a running 14.371 world before changing it.
+
+Rolls (`src/rolls/`):
+
+- [ ] Fully absorbed stress still offers Roll Fallout. Reproduced in Node with 4 stress against 5 protection.
+- [ ] `heart-roll/roll.js:21-25` — `difficult_results` maps a 1 to `critical_failure` (double stress); book p. 77
+      says 1–9 is a plain failure on the difficult table.
+- [ ] `heart-roll/roll.js:147-158` — every selected helper adds a D10; book requires the helper to have a relevant
+      skill or domain (and helpers share the stress). Acceptable as table honour-system, or filter by actor data.
+- [ ] `item-roll/roll.js:27` — `stepDecrease` uses `index > 1`, so a d6 can't step down to d4 (likely off-by-one;
+      D4 is the book's minimum). Passive-action "one die size lower" (p. 77) has no stress-roll support.
+
+Pack data (`pack-data/`):
+
+- [ ] `classes/classes.yaml:775` — Hound resource `bottle_of_rotgut_liquor` is null, so it builds with the template
+      defaults (d4, cursed); book: D6 Haven.
+- [ ] `classes/classes.yaml` — missing 2026 minor abilities: Heretic **Blessed Deprivation**, Hound **Hard as Nails**
+      (needs en.json keys too).
+- [ ] `classes/classes.yaml:621-622` — Cleaver's signature "Cleaver" weapon is d6; 2026 book lists Kill D8.
+- [ ] `classes/classes.yaml:516` — Heretic resource map key `heartsbloom_rose_in_a_glass_jar` was copied from Deep
+      Apiarist (cosmetic; the explicit `name:` and `domain: religion` are correct).
+- [ ] `classes/classes.yaml:393` — Deep Apiarist "Perfect Machine" is "A Perfect Machine" in the book (name only).
+- [ ] Mend equipment in `classes.yaml` doesn't record which resistance it heals (book: "Mend Blood D6" etc.).
+- [ ] `fallouts/fallouts.yaml:27` — `aetheric_scourge` is listed as a Minor Echo fallout; in the book it's the spell
+      granted by the Mind fallout *Collateral Magic*, not a standalone fallout. Book also cross-lists *Shattered*
+      under Minor Supplies (YAML: Blood only).
+- *Checked OK:* fallout lists (47 minor / 42 major / 21 critical), calling beats, class core skills/domains,
+  Vermissian Knight and Witch ability tiers (the OCR had them wrong, the YAML is right).
+
+Sheets / templates:
+
+- [ ] Character sheet lacks **Bonds** (max 3; can take stress and fallout, book p. 102) and **History &
+      Relationships** (official sheet page 2). Add as small, scoped fields; don't redesign the sheet.
+- [ ] `src/actors/adversary/template.json:8-10` — `resistance`/`protection` default to strings and `resistanceMax`
+      to `"5"`; no `domains`/`fallout` fields although the book's stat block has them.
+- [ ] `src/actors/delve/template.json:6` — delve `stress` defaults to `""` (should be a die size).
+- [ ] `src/items/haunt/template.json:6` — haunt `upgradeTrack` is a string; book uses a 6-mark track.
+
 ### Smoke-test checklist (run in a 14.371 test world after each milestone)
 
-- [ ] World with the Heart system loads with no red console errors.
-- [ ] Create and open each actor type: character, adversary, delve, landmark.
-- [ ] Create and open each item type; drag items onto a character; nested children on class/calling.
-- [ ] Compendiums open and show localized names; import a class and a calling onto a character.
-- [ ] Heart roll → Roll Stress → Take Stress → Roll Fallout → Clear Stress chat flow.
-- [ ] Roll request from the character sheet and from the macro compendium.
-- [ ] Startup dialog and system settings.
+- [x] World with the Heart system loads without Heart initialization errors (see Electron warning above).
+- [x] Create and open each actor type: character, adversary, delve, landmark.
+- [x] Create and open all nine Heart item types; drop class/calling onto a character; add a nested class ability.
+- [x] Compendiums open and show localized names; import a class and a calling onto a character.
+- [x] Heart roll → Roll Stress → Take Stress → Roll Fallout → Clear Stress chat flow.
+- [ ] Roll results match the book (p. 77), incl. a Risky/Dangerous roll whose pool is reduced to zero dice.
+- [x] Roll request from the character sheet and from the macro compendium.
+- [x] Startup dialog and system settings (opt-out covered by Node).
 - [ ] A second (player) user connecting from another machine.
 
 ## Completed log
 
+- **2026-12-28** — `#1` / `1-update-to-v14-foundry`: Reviewed the v14 port and testing changes. All 10 Node
+  tests and ESLint passed; additional Node probes and installed v14 source checks identified the follow-ups above.
+- **2026-12-28** — `#1` / `1-update-to-v14-foundry`: Added `npm test` (Node test runner, jsdom, Handlebars),
+  Node 24 CI/release checks, and required companion tests in `AGENTS.md`. Ten cases pass on dev and production builds.
+- **2026-12-28** — `#1` / `1-update-to-v14-foundry`: *Verified in 14.371* that the old `init` failed reading
+  `Compendium.defaultOptions.template`. Replaced the override with localized pack entries, registered sheets via
+  `DocumentSheetConfig`, namespaced v14 APIs, migrated dialogs and set compatibility to minimum 14 / verified 14.371.
+  All five packs opened; Foundry migrated five NeDB macros. Removed obsolete `entity` and corrected LevelDB paths.
+- **2026-12-28** — `#1` / `1-update-to-v14-foundry`: *Verified in 14.371* message-local DOM actions, roll
+  requests, nested item UUID preview/view/drag, and major fallout clearing (total stress 14 → 16 → 0).
+  Fixed nested updates, asynchronous stress writes and standalone fallout actor selection. Converted class effects to
+  `system.changes` and isolated computed properties from read-only Foundry fields (Node-tested).
+- **2026-12-28** — `#1` / `1-update-to-v14-foundry`: *Verified in 14.371* `{1d10[base]}dh1kh` produced 0
+  and `{}dhInfinitykh` failed parsing. Exhausted Risky/Dangerous pools now roll a D10 (maximized: 10, cost);
+  Impossible uses a constant 0 (failure, no dice). The separate difficult-table discrepancy on 1 remains open.
+- **2026-12-28** — `#1` / `1-update-to-v14-foundry`: Added rules context. Cross-checked the OCR'd 2026 Delve
+  Edition rulebook/quickstart against the PDF text layer and patched the local (gitignored) markdown; created
+  `.github/instructions/heart_game_rules.instructions.md`; audited rolls, pack data and the character sheet against
+  the book (new *Rules fidelity* backlog); gitignored `heart_game_pdf_and_md/`; refreshed the environment snapshot.
 - **2026-12-28** — `#1` / `1-update-to-v14-foundry`: Added `AGENTS.md` and `NOTES_TODO.md`; updated `README.md` with
   fork context and pointers. Verified the build on Node 24.24.0; analyzed the code against the installed Foundry
   14.371 client source to produce the P0–P2 backlog above.
+
+
+## Misc install info from `https://foundryvtt.wiki/en/setup/linux-installation`
+
+- Might need this for pm2 startup:
+
+```bash
+ pm2 startup
+
+                        -------------
+
+__/\\\\\\\\\\\\\____/\\\\____________/\\\\____/\\\\\\\\\_____
+ _\/\\\/////////\\\_\/\\\\\\________/\\\\\\__/\\\///////\\\___
+  _\/\\\_______\/\\\_\/\\\//\\\____/\\\//\\\_\///______\//\\\__
+   _\/\\\\\\\\\\\\\/__\/\\\\///\\\/\\\/_\/\\\___________/\\\/___
+    _\/\\\/////////____\/\\\__\///\\\/___\/\\\________/\\\//_____
+     _\/\\\_____________\/\\\____\///_____\/\\\_____/\\\//________
+      _\/\\\_____________\/\\\_____________\/\\\___/\\\/___________
+       _\/\\\_____________\/\\\_____________\/\\\__/\\\\\\\\\\\\\\\_
+        _\///______________\///______________\///__\///////////////__
+
+
+                          Runtime Edition
+
+        PM2 is a Production Process Manager for Node.js applications
+                     with a built-in Load Balancer.
+
+                Start and Daemonize any application:
+                $ pm2 start app.js
+
+                Load Balance 4 instances of api.js:
+                $ pm2 start api.js -i 4
+
+                Monitor in production:
+                $ pm2 monitor
+
+                Make pm2 auto-boot at server restart:
+                $ pm2 startup
+
+                To go further checkout:
+                http://pm2.io/
+
+
+                        -------------
+
+[PM2] Init System found: systemd
+[PM2] To setup the Startup Script, copy/paste the following command:
+sudo env PATH=$PATH:/home/bangs/.nvm/versions/node/v24.24.0/bin /home/bangs/.nvm/versions/node/v24.24.0/lib/node_modules/pm2/bin/pm2 startup systemd -u bangs --hp /home/bangs
+```
+
+### node main.js startup output
+
+- Need to use following commands instead of baseline setup from `https://foundryvtt.wiki/en/setup/linux-installation` when installing on linux to test development changes and validate.
+```text
+Foundry v12 and earlier or MODULE NOT FOUND ERROR
+
+The location of main.js changed for the NodeJS package (only) in Foundry v13 and onward. In all other packages, such as the Linux package, the launch command for main.js will need to be modified to:
+
+node $HOME/foundry/resources/app/main.js --dataPath=$HOME/foundryuserdata
+
+Both the command in this step and in C10 will need to be modified.
+```
+
+- Why is there a failure for upnp mapping?
+
+  **Answer (agent, 2026-12-28):** WSL2 is in the default NAT mode (WSL IP `172.31.73.175`, gateway `172.31.64.1`,
+  no `.wslconfig`). UPnP discovery is multicast on the local network, and it can't get past WSL's virtual NAT
+  switch to the home router, so Foundry can't ask the router to open port 30000. It's harmless: the server still
+  listens on 30000, and `http://localhost:30000` works from Windows. To let friends connect to the WSL server you'd
+  need (1) Windows→WSL forwarding (`netsh interface portproxy add v4tov4 listenport=30000 connectport=30000
+  connectaddress=<WSL IP>`, re-run when the WSL IP changes, or `networkingMode=mirrored` in
+  `%UserProfile%\.wslconfig` on Windows 11), (2) a Windows Firewall inbound rule for TCP 30000, and (3) a router port
+  forward to the Windows PC (manual, or UPnP from the Windows desktop app). Set `"upnp": false` in
+  `~/foundryuserdata/Config/options.json` to silence the error. This is a reason to prefer the Windows app for hosting.
+
+```bash
+bangs@DESKTOP-9831EKS:~$ node $HOME/foundry/resources/app/main.js --dataPath=$HOME/foundryuserdata
+FoundryVTT | 2026-12-28 12:27:24 | [info] Running on Node.js - Version 24.24.0
+FoundryVTT | 2026-12-28 12:27:24 | [info] Foundry Virtual Tabletop - Version 14 Build 371
+FoundryVTT | 2026-12-28 12:27:24 | [info] User Data Directory - "/home/bangs/foundryuserdata"
+FoundryVTT | 2026-12-28 12:27:24 | [info] Saved application configuration options to /home/bangs/foundryuserdata/Config/options.json
+FoundryVTT | 2026-12-28 12:27:24 | [info] Application Options:
+{
+  "compressStatic": true,
+  "fullscreen": false,
+  "hostname": null,
+  "language": "en.core",
+  "localHostname": null,
+  "port": 30000,
+  "proxyHops": 1,
+  "proxyPort": null,
+  "proxySSL": false,
+  "routePrefix": null,
+  "updateChannel": "stable",
+  "upnp": true,
+  "adminUsername": null,
+  "awsConfig": null,
+  "compressSocket": true,
+  "cssTheme": "dark",
+  "tempDir": null,
+  "deleteNEDB": false,
+  "hotReload": false,
+  "unixSocket": null,
+  "externalAdminAuth": false,
+  "sslCert": null,
+  "sslKey": null,
+  "world": null,
+  "serviceConfig": null,
+  "noBackups": false
+}
+FoundryVTT | 2026-12-28 12:27:24 | [warn] Software license requires signature.
+FoundryVTT | 2026-12-28 12:27:24 | [info] Requesting UPnP port forwarding from public port 30000 to private port 30000
+FoundryVTT | 2026-12-28 12:27:27 | [error] Failed to create requested UPnP mapping
+FoundryVTT | 2026-12-28 12:27:27 | [info] Server started and listening on port 30000
+```

@@ -78,15 +78,7 @@ function registerSettings() {
 }
 
 function initialise() {
-    const _compendium_opts = Compendium.defaultOptions;
-    _compendium_opts.template = 'heart:' + _compendium_opts.template;
-
-    Object.defineProperty(Compendium, 'defaultOptions', {
-        'get': function () {
-            return _compendium_opts;
-        }
-    });
-
+    registerSettings();
     activateTemplates();
 
     game.heart = {
@@ -204,33 +196,36 @@ function initialise() {
 
 Hooks.once('init', initialise);
 
-Hooks.once('ready', function () {
-    registerSettings();
-    new Promise(async function () {
-        if (game.settings.get('heart', 'showStartupMessage')) {
-            let d = new Dialog({
-                title: game.i18n.format("heart.dialog.title(VERSION)", { VERSION: game.system.version }),
-                content: await renderTemplate('heart:templates/startup.html', { versions: Object.values(game.i18n.translations.heart.versions).sort((a, b) => a.version > b.version ? -1 : 1), version: game.system.version }),
-                buttons: {
-                    close: {
-                        icon: '<i class="fas fa-times"></i>',
-                        label: game.i18n.localize("heart.dialog.skip"),
-                        callback: () => { }
-                    },
-                    prevent: {
-                        icon: '<i class="fas fa-check"></i>',
-                        label: game.i18n.localize("heart.dialog.dont-show-again"),
-                        callback: () => game.settings.set('heart', 'showStartupMessage', false)
-                    }
-                },
-                default: "skip",
-                render: html => {
-                    const tabs = new Tabs({ navSelector: ".tabs", contentSelector: ".content", initial: `v${game.system.version}` });
-                    tabs.bind(html[0]);
-                },
-                close: html => { }
+Hooks.on('renderCompendium', (app, html) => {
+    if (!app.collection.collection.startsWith('heart.')) return;
+    for (const entry of html.querySelectorAll('.document[data-entry-id] .entry-name')) {
+        const id = entry.closest('[data-entry-id]').dataset.entryId;
+        entry.textContent = localizeHeart(app.collection.index.get(id).name);
+    }
+});
+
+Hooks.once('ready', async function () {
+    if (!game.settings.get('heart', 'showStartupMessage')) return;
+
+    const version = game.system.version;
+    const versions = Object.values(game.i18n.translations.heart.versions)
+        .sort((a, b) => b.version.localeCompare(a.version, undefined, {numeric: true}));
+    const content = await foundry.applications.handlebars.renderTemplate('heart:templates/startup.html', {versions, version});
+    await foundry.applications.api.DialogV2.wait({
+        window: {title: game.i18n.format("heart.dialog.title(VERSION)", {VERSION: version})},
+        content,
+        buttons: [
+            {action: "skip", icon: "fas fa-times", label: "heart.dialog.skip", default: true},
+            {
+                action: "prevent", icon: "fas fa-check", label: "heart.dialog.dont-show-again",
+                callback: () => game.settings.set('heart', 'showStartupMessage', false)
+            }
+        ],
+        render: (event, dialog) => {
+            const tabs = new foundry.applications.ux.Tabs({
+                navSelector: ".tabs", contentSelector: ".content", initial: `v${version}`
             });
-            d.render(true);
+            tabs.bind(dialog.element);
         }
     });
 });
@@ -254,8 +249,6 @@ if (module.hot) {
 
     (async () => {
         Hooks._ids = {};
-        Hooks._hooks.renderChatLog = [];
-        Hooks._hooks.renderChatPopout = [];
         initialise();
 
         if (game.i18n !== undefined) {
@@ -268,11 +261,7 @@ if (module.hot) {
             window.render(true);
         });
 
-        if (ui.chat !== undefined) {
-            ui.chat._lastId = null;
-            ui.chat.element.find('#chat-log').html("");
-            ui.chat._renderBatch(ui.chat.element, CONFIG.ChatMessage.batchSize)
-        }
+        ui.chat?.render({force: true});
     })()
 }
 

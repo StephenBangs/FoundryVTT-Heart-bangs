@@ -6,249 +6,152 @@ class HeartChatMessage extends ChatMessage {
     }
 
     get stressRoll() {
-        if(this.rolls[0] instanceof game.heart.rolls.StressRoll) {
-            return this.rolls[0];
-        }
-
-        const json = this.getFlag('heart', 'stress-roll');
-        if (json === undefined) {
-            return
-        }
-        const Roll = CONFIG.Dice.rolls.find(x => x.name === json.class);
-        const roll = Roll.fromData(json);
-        return roll;
-    }
-
-    async setStressRoll(roll) {
-        const json = roll.toJSON()
-        await this.setFlag('heart', 'stress-roll', json);
-    }
-
-    get showStressRollButton() {
-        const showStressRollButton = this.getFlag('heart', 'show-stress-roll-button')
-        if (this.stressRoll !== undefined) {
-            return false;
-        }
-        if (showStressRollButton === undefined) {
-            return true
-        } else {
-            return Boolean(showStressRollButton);
-        }
-    }
-
-    set showStressRollButton(value) {
-        return this.setFlag('heart', 'show-stress-roll-button', value);
-    }
-
-    get showTakeStressButton() {
-        const showTakeStressButton = this.getFlag('heart', 'show-take-stress-button')
-        if(this.stressRoll !== undefined) {
-            if (showTakeStressButton === undefined) {
-                return true
-            } else {
-                return Boolean(showTakeStressButton);
-            }
-        } else {
-            return false;
-        }
-    }
-
-    set showTakeStressButton(value) {
-        return this.setFlag('heart', 'show-take-stress-button', value);
+        if (this.rolls[0] instanceof game.heart.rolls.StressRoll) return this.rolls[0];
+        const data = this.getFlag('heart', 'stress-roll');
+        if (data) return Roll.fromData(data);
     }
 
     get falloutRoll() {
-        if(this.rolls[0] instanceof game.heart.rolls.FalloutRoll) {
-            return this.rolls[0];
-        }
-
-        const json = this.getFlag('heart', 'fallout-roll');
-        if (json === undefined) {
-            return
-        }
-        const Roll = CONFIG.Dice.rolls.find(x => x.name === json.class);
-        const roll = Roll.fromData(json);
-        return roll;
+        if (this.rolls[0] instanceof game.heart.rolls.FalloutRoll) return this.rolls[0];
+        const data = this.getFlag('heart', 'fallout-roll');
+        if (data) return Roll.fromData(data);
     }
 
-    set falloutRoll(roll) {
-        const json = roll.toJSON()
-        this.setFlag('heart', 'fallout-roll', json);
-        return
+    get showStressRollButton() {
+        return !this.stressRoll && (this.getFlag('heart', 'show-stress-roll-button') ?? true);
     }
 
-    async setFalloutRoll(roll) {
-        const json = roll.toJSON()
-        await this.setFlag('heart', 'fallout-roll', json);
+    get showTakeStressButton() {
+        return !!this.stressRoll && (this.getFlag('heart', 'show-take-stress-button') ?? true);
     }
 
     get showFalloutRollButton() {
-        const showFalloutRollButton = this.getFlag('heart', 'show-fallout-roll-button')
-        if (this.falloutRoll !== undefined) {
-            return false;
-        }
-        if (showFalloutRollButton === undefined) {
-            return true;
-        } else {
-            return Boolean(showFalloutRollButton);
-        }
-    }
-
-    set showFalloutRollButton(value) {
-        return this.setFlag('heart', 'show-fallout-roll-button', value);
+        return !this.falloutRoll && (this.getFlag('heart', 'show-fallout-roll-button') ?? true);
     }
 
     get showClearStressButton() {
-        const showClearStressButton = this.getFlag('heart', 'show-clear-stress-button')
-        if (this.falloutRoll !== undefined) {
-            if (showClearStressButton === undefined) {
-                return this.falloutRoll.result == 'no-fallout' ? false : true;
-            } else {
-                return Boolean(showClearStressButton);
-            }
-        }
-        return false;
-
+        const roll = this.falloutRoll;
+        return !!roll && (this.getFlag('heart', 'show-clear-stress-button') ?? (roll.result !== 'no-fallout'));
     }
 
-    set showClearStressButton(value) {
-        return this.setFlag('heart', 'show-clear-stress-button', value);
-    }
+    async renderHTML(options) {
+        const html = await super.renderHTML(options);
+        if (!this.isContentVisible) return html;
 
-    async getHTML() {
-        const html = await super.getHTML();
-
-        if (this.isRoll && this.isContentVisible) {
-            const content = await this.rolls[0].render({
-                isPrivate: false,
-                showStressRollButton: this.showStressRollButton,
-                showTakeStressButton: this.showTakeStressButton,
-                showFalloutRollButton: this.showFalloutRollButton,
-                showClearStressButton: this.showClearStressButton,
-            });
-            html.find('.message-content').find('.dice-roll').html(
-                $(content).children()
-            );
-
-            if (this.stressRoll && this.stressRoll !== this.rolls[0]) {
-                const stressContent = await this.stressRoll.render({
-                    isPrivate: false,
-                    showTakeStressButton: this.showTakeStressButton,
-                    showFalloutRollButton: this.showFalloutRollButton,
-                    showClearStressButton: this.showClearStressButton,
-                });
-                html.append(
-                    $('<div class="message-content"></div>').append(stressContent)
-                );
-            }
-
-            if (this.falloutRoll && this.falloutRoll !== this.rolls[0]) {
-                const falloutContent = await this.falloutRoll.render({
-                    isPrivate: false,
-                    showClearStressButton: this.showClearStressButton,
-                });
-                html.append(
-                    $('<div class="message-content"></div>').append(falloutContent)
-                );
+        // Core already renders the primary roll with {message: this}.
+        if (this.isRoll) {
+            for (const roll of [this.stressRoll, this.falloutRoll]) {
+                if (!roll || roll === this.rolls[0]) continue;
+                const content = document.createElement('div');
+                content.className = 'message-content';
+                content.innerHTML = await roll.render({message: this});
+                html.append(content);
             }
         }
 
-        if(this.isRollRequest) {
+        if (this.isRollRequest) {
             const data = this.getFlag('heart', 'roll-request');
-            const content = await renderTemplate('heart:applications/prepare-roll-request/chat-message.html', data);
-            html.append(content)
+            const content = await foundry.applications.handlebars.renderTemplate(
+                'heart:applications/prepare-roll-request/chat-message.html', data
+            );
+            html.insertAdjacentHTML('beforeend', content);
         }
 
+        html.addEventListener('click', event => this._onHeartClick(event));
+        for (const item of html.querySelectorAll('.heart .item[data-item-id]')) {
+            item.draggable = true;
+            item.addEventListener('dragstart', event => {
+                event.stopPropagation();
+                const data = {type: 'Item', uuid: item.dataset.itemId};
+                event.dataTransfer.setData('text/plain', JSON.stringify(data));
+            });
+        }
         return html;
     }
-}
 
-// applied to chat messages to allow dragging of previewed items
-const dragDrop = new DragDrop({
-    dragSelector: ".item",
-    dropSelector: null,
-    permissions: { dragstart: true, drop: false },
-    callbacks: { dragstart: _onDragStart }
-  });
-
-// workaround for nested-children uuids not dragging properly
-async function _onDragStart(event) {
-    const target = event.currentTarget;
-    const uuid = target.dataset.itemId;
-    const document = await fromUuid(uuid);
-    const dragData = document.toDragData();
-    event.dataTransfer.setData('text/plain', JSON.stringify(dragData));
-}
-
-function activateListeners(html) {
-
-    html.on('click', 'form button', ev => {
-        ev.preventDefault();
-    });
-
-    html.on('click', 'form.roll-request [data-action=roll][data-character]', async (ev) => {
-        const button = $(ev.currentTarget);
-        const {
-            character
-        } = button.data();
-
-        const form = button.closest('form.roll-request');
-        const data = new FormData(form.get(0));
-
-        const roll = await game.heart.rolls.HeartRoll.build({
-            character: character,
-            difficulty: data.get('difficulty'),
-            skill: data.get('skill'),
-            domain: data.get('domain'),
-            mastery: data.get('mastery') === "on",
-            helpers: data.getAll('helper'),
-        });
-
-        roll.toMessage({speaker: { actor: character }});
-    });
-
-    html.find('[data-item-id] [data-action=view]').click(async ev => {
-        const target = $(ev.currentTarget);
-        const uuid = target.closest('[data-item-id]').data('itemId');
-        const item = await fromUuid(uuid);
-        item.sheet.render(true);
-    });
-
-    dragDrop.bind(html.get(0));
-}
-
-// overridden to allow replacing "content anchors" with previews
-class HeartTextEditor extends TextEditor {
-    static async _createContentLink(match, {
-        relativeTo
-    } = {}) {
-        const [type, target, hash, name] = match.slice(1, 5);
-        const doc = await fromUuid(target);
-        if (doc && doc.documentName === "Item") {
-            const data = await doc.sheet.getData();
-            const innerHTML = Handlebars.partials[`heart:items/${doc.type}/preview.html`](data, {
-                allowedProtoProperties: {
-                    uuid: true,
-                    childrenTypes: true,
-                    isOwner: true
-                }
-            });
-            const div = document.createElement('div');
-            div.innerHTML = innerHTML;
-            div.classList.add('heart', 'sheet');
-            return div;
+    async _onHeartClick(event) {
+        const target = event.target.closest('.heart [data-action]');
+        if (!target) return;
+        if (target.matches('[data-action=view]') && target.closest('[data-item-id]')) {
+            const item = await foundry.utils.fromUuid(target.closest('[data-item-id]').dataset.itemId);
+            return item.sheet.render(true);
         }
-        return super._createContentLink(match, {
-            relativeTo
-        });
+
+        if (this.isRollRequest && target.matches('form.roll-request [data-action=roll][data-character]')) {
+            event.preventDefault();
+            const character = target.dataset.character;
+            const data = new FormData(target.form);
+            const roll = await game.heart.rolls.HeartRoll.build({
+                character,
+                difficulty: data.get('difficulty'),
+                skill: data.get('skill'),
+                domain: data.get('domain'),
+                mastery: data.has('mastery'),
+                helpers: data.getAll('helper')
+            });
+            return roll.toMessage({speaker: {actor: character}});
+        }
+
+        if (!this.isRoll || !target.matches('.dice-roll button')) return;
+        event.preventDefault();
+        const {HeartRoll, StressRoll, FalloutRoll} = game.heart.rolls;
+        const roll = this.rolls[0];
+        switch (target.dataset.action) {
+            case 'roll-stress':
+                if (!(roll instanceof HeartRoll) || !this.showStressRollButton) return;
+                await this._addFollowUp(await StressRoll.build({
+                    character: roll.options.character, result: roll.result
+                }), 'stress-roll', 'showStressRoll3dDice');
+                break;
+            case 'take-stress':
+                if (!this.showTakeStressButton) return;
+                await this.stressRoll.takeStress();
+                await this.setFlag('heart', 'show-take-stress-button', false);
+                break;
+            case 'roll-fallout':
+                if (!this.stressRoll || !this.showFalloutRollButton) return;
+                await this._addFollowUp(await FalloutRoll.build({
+                    character: this.stressRoll.options.character
+                }), 'fallout-roll', 'showFalloutRoll3dDice');
+                break;
+            case 'clear-stress':
+                if (!this.showClearStressButton) return;
+                await this.falloutRoll.clearStress(this);
+                break;
+            default:
+                return;
+        }
+        await ui.chat.scrollBottom({popout: true});
+    }
+
+    async _addFollowUp(roll, flag, setting) {
+        await roll.evaluate();
+        if (game.dice3d && game.settings.get('heart', setting)) {
+            await game.dice3d.showForRoll(roll, game.user, true);
+        }
+        await this.setFlag('heart', flag, roll.toJSON());
+    }
+}
+
+class HeartTextEditor extends CONFIG.ux.TextEditor {
+    static async _createContentLink(match, options = {}) {
+        const [, type, target] = match;
+        if (type === 'UUID') {
+            const doc = await foundry.utils.fromUuid(target, {relative: options.relativeTo});
+            const template = `heart:items/${doc?.type}/preview.html`;
+            if (doc?.documentName === 'Item' && Handlebars.partials[template]) {
+                const div = document.createElement('div');
+                div.classList.add('heart', 'sheet');
+                div.innerHTML = await foundry.applications.handlebars.renderTemplate(template, await doc.sheet.getData());
+                return div;
+            }
+        }
+        return super._createContentLink(match, options);
     }
 }
 
 export function initialise() {
     console.log('heart | Registering ChatMessage');
     CONFIG.ChatMessage.documentClass = HeartChatMessage;
-    TextEditor = HeartTextEditor;
-
-    Hooks.once('renderChatLog', (app, html, data) => activateListeners(html));
-    Hooks.once('renderChatPopout', (app, html, data) => activateListeners(html));
+    CONFIG.ux.TextEditor = HeartTextEditor;
 }

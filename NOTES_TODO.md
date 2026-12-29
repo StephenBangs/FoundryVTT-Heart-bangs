@@ -57,7 +57,9 @@ non-GM player and decide how to distribute the fork. Run `npm test` for every co
 ### Follow-up verification on 14.371
 
 - [ ] Verify chat permissions with a second user: players should be able to answer GM roll requests, but not
-      change stress using a card they cannot update. Permission combinations are covered in Node.
+      change stress using a card they cannot update or roll fallout. Permission combinations are covered in Node.
+- [ ] Verify simultaneous stress actions across clients. The actor queue serializes cards in **one client** only;
+      use one operator per character until cross-client coordination is tested.
 - [ ] Check the equipment group deletion confirmation and chat popout.
 - [ ] Check the integrated browser's Electron version warning separately from Heart (also seen on `/join`).
 
@@ -85,13 +87,6 @@ non-GM player and decide how to distribute the fork. Run `npm test` for every co
 Decision (Stephen): **the 2026 book wins**; fix these in dedicated, scoped changes (not mixed into v14 API work).
 Rules context: [`.github/instructions/heart_game_rules.instructions.md`](./.github/instructions/heart_game_rules.instructions.md).
 Confirm roll behaviour in a running 14.371 world before changing it.
-
-Rolls (`src/rolls/`):
-
-- [ ] `heart-roll/roll.js:147-158` — every selected helper adds a D10; book requires the helper to have a relevant
-      skill or domain (and helpers share the stress). Acceptable as table honour-system, or filter by actor data.
-- [ ] `item-roll/roll.js:27` — `stepDecrease` uses `index > 1`, so a d6 can't step down to d4 (likely off-by-one;
-      D4 is the book's minimum). Passive-action "one die size lower" (p. 77) has no stress-roll support.
 
 Pack data (`pack-data/`):
 
@@ -134,6 +129,15 @@ Sheets / templates:
 
 ## Completed log
 
+- **2026-12-28** — `#1` / `1-update-to-v14-foundry`: Reviewed `2360996` against the 2026 Delve Edition
+  (pp. 76–81). *Verified in 14.371* two simultaneous cards with 4 stress vs 1 protection changed Blood
+  2 → 5 before queuing and 2 → 8 after. An actor veto left 2 and allowed retry; GM fallout checked against 8.
+- **2026-12-28** — `#1` / `1-update-to-v14-foundry`: *Verified in 14.371* duplicate/untrained helpers no
+  longer inflate pools, a class-trained helper counts once, and the card names helpers for separate stress
+  resolution. Passive 6–7 and item step-down both changed D6 → D4. Canceling Heart/fallout preparation resolved.
+- **2026-12-28** — `#1` / `1-update-to-v14-foundry`: 25 tests passed on dev and production builds, ESLint
+  passed and five macro commands parsed. Node regressions cover late save failures, vetoed follow-ups before
+  dice animation, stale permissions, GM-only fallout and resistance display after selection or veto.
 - **2026-12-28** — `#1` / `1-update-to-v14-foundry`: Review fixes passed all 17 Node cases on dev and production
   builds and `npx eslint src dev-utils tests`. CI's `.nvmrc` is tracked. Startup tested with all four built
   languages, including English changelog fallback for Spanish and Italian.
@@ -284,3 +288,4 @@ FoundryVTT | 2026-12-28 12:27:24 | [info] Requesting UPnP port forwarding from p
 FoundryVTT | 2026-12-28 12:27:27 | [error] Failed to create requested UPnP mapping
 FoundryVTT | 2026-12-28 12:27:27 | [info] Server started and listening on port 30000
 ```
+ 

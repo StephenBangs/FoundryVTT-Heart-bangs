@@ -27,26 +27,13 @@ export default class FalloutRoll extends Roll {
         }
     }
 
-    static build({character}={}, data={}, options={}) {
-        return new Promise((resolve, reject) => {
-            const requirements = this.requirements;
-        
-            if(character !== undefined) delete requirements.character;
-
-            const buildData = {character};
-            if(Object.keys(requirements).length > 0) {
-                game.heart.applications.RequirementApplication.build({
-                    requirements,
-                    callback: moreData => {
-                        foundry.utils.mergeObject(buildData, moreData)
-                        resolve(this._build(buildData, data, options));
-                    },
-                    type: 'prepare-fallout-roll',
-                });
-            } else {
-                return resolve(this._build(buildData, data, options));
-            }
-        })
+    static async build(values = {}, data = {}, options = {}) {
+        if (!game.user.isGM) {
+            ui.notifications.warn(game.i18n.localize('heart.rolls.fallout-roll.gm-only'));
+            return null;
+        }
+        const inputs = await game.heart.applications.RequirementApplication.collect('prepare-fallout-roll', this.requirements, values);
+        return inputs && this._build(inputs, data, options);
     }
 
     static _build({character}, data={}, options={}) {

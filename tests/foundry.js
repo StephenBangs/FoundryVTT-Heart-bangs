@@ -53,6 +53,15 @@ function boot(t) {
     });
     const renderTemplate = (path, data) => Handlebars.partials[path](data);
 
+    class Semaphore {
+        constructor() { this.pending = Promise.resolve(); }
+        add(task) {
+            const run = () => task();
+            this.pending = this.pending.then(run, run);
+            return this.pending;
+        }
+    }
+
     class Document {
         constructor(data, {parent} = {}) {
             Object.assign(this, data);
@@ -60,7 +69,7 @@ function boot(t) {
             this.parent = parent;
             Object.defineProperty(this, 'effects', {value: new Map()});
         }
-        canUserModify(user, action) { return this.isOwner && action === 'update'; }
+        canUserModify(user, action) { return (user.isGM || this.isOwner) && action === 'update'; }
         async update(changes) { return assignPaths(this, flattenObject(changes)); }
     }
     class Actor extends Document {
@@ -121,7 +130,7 @@ function boot(t) {
 
     Object.assign(window, {
         Actor, Item, Roll, ChatMessage, Handlebars, Collection: Map,
-        Hooks: {on: hooks.set.bind(hooks), once: hooks.set.bind(hooks)},
+        Hooks: {on: hooks.set.bind(hooks), once: hooks.set.bind(hooks), onError(location, error) { throw error; }},
         CONFIG: {
             Actor: {typeLabels: {}}, Item: {typeLabels: {}}, ChatMessage: {}, Dice: {rolls: []},
             ActiveEffect: {documentClass: Document}, ux: {TextEditor: class {}}
@@ -138,11 +147,11 @@ function boot(t) {
                 }},
                 handlebars: {renderTemplate}, api: {DialogV2: {}}
             },
-            utils: {mergeObject: Object.assign, escapeHTML: Handlebars.escapeExpression, flattenObject,
+            utils: {Semaphore, mergeObject: Object.assign, escapeHTML: Handlebars.escapeExpression, flattenObject,
                 expandObject: data => assignPaths({}, data)}
         },
         game: {
-            model, user: {id: 'gm'}, actors: new Map(),
+            model, user: {id: 'gm', isGM: true}, actors: new Map(),
             settings: {
                 register: (scope, key, options) => settings.set(key, options.default),
                 get: (scope, key) => settings.get(key),

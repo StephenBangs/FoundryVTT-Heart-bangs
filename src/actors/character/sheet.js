@@ -115,7 +115,7 @@ export default class CharacterSheet extends HeartActorSheet {
                 character: this.actor.id
             });
 
-            roll.toMessage({
+            roll?.toMessage({
                 speaker: {actor: this.actor.id}
             });
         });

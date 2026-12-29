@@ -1,4 +1,5 @@
 import chatTemplateHTML from './roll.html';
+import {stepDecrease} from '../item-roll/roll';
 
 export default class StressRoll extends Roll {
     static get CHAT_TEMPLATE() { return chatTemplateHTML.path; }
@@ -52,38 +53,19 @@ export default class StressRoll extends Roll {
         return requirements;
     }
 
-    static build({result, die_size, character, resistance, ignoreProtection}={}, data={}, options={}) {
-        return new Promise((resolve, reject) => {
-            const requirements = this.requirements;
-
-            if(result !== undefined) delete requirements.result;
-            if(die_size !== undefined) delete requirements.die_size;
-            if(character !== undefined) delete requirements.character;
-            if(resistance !== undefined) delete requirements.resistance;
-            if(ignoreProtection !== undefined) delete requirements.ignoreProtection;
-
-            const buildData = {
-                result,
-                die_size,
-                character,
-                resistance,
-                ignoreProtection
+    static async build(values = {}, data = {}, options = {}) {
+        const requirements = this.requirements;
+        const partial = values.result === 'success_at_a_cost' && [6, 7].includes(values.actionTotal);
+        if (partial) {
+            requirements.passive = {
+                label: game.i18n.localize('heart.rolls.stress-roll.passive'),
+                isCheckbox: true
             };
-
-            if(Object.keys(requirements).length > 0) {
-                game.heart.applications.RequirementApplication.build({
-                    requirements,
-                    callback: moreData => {
-                        foundry.utils.mergeObject(buildData, moreData)
-                        resolve(this._build(buildData, data, options));
-                    },
-                    onCancel: () => resolve(null),
-                    type: 'prepare-stress-roll',
-                });
-            } else {
-                return resolve(this._build(buildData, data, options));
-            }
-        })
+        }
+        const inputs = await game.heart.applications.RequirementApplication.collect('prepare-stress-roll', requirements, values);
+        if (!inputs) return null;
+        const die_size = partial && inputs.passive ? stepDecrease(inputs.die_size, game.heart.stress_dice) : inputs.die_size;
+        return this._build({...inputs, die_size}, data, options);
     }
 
     static _build({result, die_size, character, resistance, ignoreProtection}, data={}, options={}) {
@@ -113,7 +95,7 @@ export default class StressRoll extends Roll {
 
         const description = game.i18n.format('heart.rolls.stress-roll.description(die_size)', {
             die_size: this.options.die_size,
-            result: game.i18n.localize(`heart.result:${this.options.result}`)
+            result: game.i18n.localize(`heart.result.${this.options.result}`)
         });
 
         // Define chat data
@@ -126,7 +108,7 @@ export default class StressRoll extends Roll {
             tooltip: isPrivate ? "" : await this.getTooltip(),
             showTakeStressButton: isPrivate ? false : showTakeStressButton,
             showFalloutRollButton: isPrivate ? false : !showTakeStressButton && showFalloutRollButton,
-            resistance: isPrivate ? "" : this.options.resistance,
+            resistance: isPrivate ? "" : message?.getFlag('heart', 'stress-resistance') || this.options.resistance,
             ignoreProtection: isPrivate ? "" : this.options.ignoreProtection,
             total: isPrivate ? "?" : this.total,
             result: isPrivate ? "?" : this.result
@@ -153,7 +135,9 @@ export default class StressRoll extends Roll {
             return amount ? {[`system.resistances.${resistance}.value`]: track.value + amount} : {};
         };
         if (message) return message.updateStress(actor, 'take-stress', getChanges, resistance);
-        const changes = getChanges();
-        return Object.keys(changes).length ? actor.update(changes) : actor;
+        return actor.stressQueue.add(() => {
+            const changes = getChanges();
+            return Object.keys(changes).length ? actor.update(changes) : actor;
+        });
     }
 }

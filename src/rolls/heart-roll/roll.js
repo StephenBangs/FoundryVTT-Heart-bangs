@@ -90,52 +90,25 @@ export default class HeartRoll extends Roll {
         }
     }
 
-    static build(pools = {}, data={}, options={}) {
-        return new Promise((resolve, reject) => {
-            let {
-                character,
-                skill,
-                domain,
-                mastery,
-                helpers,
-                difficulty
-            } = pools;
-
-            const requirements = this.requirements;
-        
-            if(character !== undefined) delete requirements.character;
-            if(difficulty !== undefined) delete requirements.difficulty;
-            if(skill !== undefined) delete requirements.skill;
-            if(domain !== undefined) delete requirements.domain;
-            if(mastery !== undefined) delete requirements.mastery;
-            if(helpers !== undefined) delete requirements.helpers;
-
-            const buildData = {
-                character,
-                difficulty,
-                skill,
-                domain,
-                mastery,
-                helpers,
-            };
-
-            if(Object.keys(requirements).length > 0) {
-                game.heart.applications.RequirementApplication.build({
-                    requirements,
-                    callback: moreData => {
-                        foundry.utils.mergeObject(buildData, moreData)
-                        resolve(this._build(buildData, data, options));
-                    },
-                    type: 'prepare-roll',
-                });
-            } else {
-                return resolve(this._build(buildData, data, options));
-            }
-        })
+    static async build(pools = {}, data = {}, options = {}) {
+        const inputs = await game.heart.applications.RequirementApplication.collect('prepare-roll', this.requirements, pools);
+        return inputs && this._build(inputs, data, options);
     }
 
     static _build({character, difficulty, skill, domain, mastery, helpers}={}, data={}, options={}) {
         const actor = game.actors.get(character);
+
+        // A helper can supply a relevant trait even if the acting character lacks it.
+        const candidates = new Set(helpers);
+        candidates.delete(character);
+        helpers = Array.from(candidates).filter(id => {
+            const helper = game.actors.get(id);
+            return helper?.type === 'character' &&
+                (helper.system.skills[skill]?.value || helper.system.domains[domain]?.value);
+        });
+        if (helpers.length < candidates.size) {
+            ui.notifications.warn(game.i18n.localize('heart.rolls.roll.ineligible-helper'));
+        }
 
         if(skill !== null)
             skill = actor.system.skills[skill].value ? skill : undefined;
@@ -143,8 +116,6 @@ export default class HeartRoll extends Roll {
         if(domain !== null)
             domain = actor.system.domains[domain].value ? domain : undefined;
             
-        helpers = helpers.filter(x => x !== character);
-
         const formula_terms = [];
         [
             game.i18n.localize('heart.rolls.roll.base'),
@@ -202,7 +173,7 @@ export default class HeartRoll extends Roll {
             count: this.dice.length
         });
 
-        // Define chat data
+        const takesStress = !isPrivate && stress_results.includes(this.result);
         const chatData = {
             character: chatOptions.character || this.options.character,
             description: isPrivate ? '???' : description,
@@ -210,7 +181,8 @@ export default class HeartRoll extends Roll {
             flavor: isPrivate ? null : chatOptions.flavor,
             user: chatOptions.user ?? game.user.id,
             tooltip: isPrivate ? "" : await this.getTooltip(),
-            showStressRollButton: isPrivate ? false : showStressRollButton && stress_results.includes(this.result),
+            showStressRollButton: showStressRollButton && takesStress,
+            helpers: takesStress ? this.options.helpers?.map(id => game.actors.get(id)?.name).filter(Boolean).join(', ') : '',
             total: isPrivate ? "?" : this.total,
             result: isPrivate ? "?" : this.result
         };

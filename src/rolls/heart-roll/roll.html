@@ -5,6 +5,9 @@
     {{/if}}
     <div class="dice-result">
         <div class="dice-formula">{{description}}</div>
+        {{#if helpers}}
+        <p>{{localizeHeart "rolls" "roll" "helper-stress"}} {{helpers}}</p>
+        {{/if}}
         {{{tooltip}}}
         <div class="flexrow">
             <h4 class="dice-total text">{{localizeHeart "result" result}}</h4>

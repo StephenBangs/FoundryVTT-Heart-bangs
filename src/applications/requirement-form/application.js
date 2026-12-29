@@ -18,17 +18,25 @@ export default class RequirementApplication extends HeartApplication {
             requirements,
             callback,
             onCancel
-        }).render(this);
+        }).render(true);
     }
 
-    static chooseResistance(type, selected) {
-        const options = Object.fromEntries(game.heart.resistances.map(id => [id, game.i18n.localize(`heart.resistance.${id}`)]));
-        return new Promise(resolve => this.build({
+    static async collect(type, requirements, supplied = {}) {
+        const missing = Object.entries(requirements).filter(([key]) => supplied[key] === undefined);
+        if (!missing.length) return supplied;
+        const answers = await new Promise(resolve => this.build({
             type,
-            requirements: {resistance: {options, value: selected}},
-            callback: ({resistance}) => resolve(resistance),
+            requirements: Object.fromEntries(missing),
+            callback: resolve,
             onCancel: () => resolve(null)
         }));
+        return answers && {...supplied, ...answers};
+    }
+
+    static async chooseResistance(type, selected) {
+        const options = Object.fromEntries(game.heart.resistances.map(id => [id, game.i18n.localize(`heart.resistance.${id}`)]));
+        const choice = await this.collect(type, {resistance: {options, value: selected}});
+        return choice?.resistance;
     }
 
     async close(options) {

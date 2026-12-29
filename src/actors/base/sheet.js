@@ -87,7 +87,7 @@ export default class HeartActorSheet extends HeartSheetMixin(foundry.appv1.sheet
                 character: this.actor.id
             });
 
-            roll.toMessage({
+            roll?.toMessage({
                 speaker: {actor: this.actor.id}
             });
         });

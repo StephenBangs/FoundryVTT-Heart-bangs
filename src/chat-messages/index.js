@@ -32,7 +32,7 @@ class HeartChatMessage extends ChatMessage {
     }
 
     get showFalloutRollButton() {
-        return this.canManageRoll && !!this.stressRoll && !this.falloutRoll &&
+        return game.user.isGM && this.canManageRoll && !!this.stressRoll && !this.falloutRoll &&
             this.getFlag('heart', 'show-take-stress-button') === false &&
             (this.getFlag('heart', 'show-fallout-roll-button') ?? true);
     }
@@ -91,6 +91,9 @@ class HeartChatMessage extends ChatMessage {
         if (this.isRollRequest && target.matches('form.roll-request [data-action=roll][data-character]')) {
             event.preventDefault();
             const character = target.dataset.character;
+            if (!game.actors.get(character)?.isOwner) {
+                return ui.notifications.warn(game.i18n.localize('heart.rolls.roll-request.not-owner'));
+            }
             const data = new FormData(target.form);
             const roll = await game.heart.rolls.HeartRoll.build({
                 character,
@@ -100,7 +103,7 @@ class HeartChatMessage extends ChatMessage {
                 mastery: data.has('mastery'),
                 helpers: data.getAll('helper')
             });
-            return roll.toMessage({speaker: {actor: character}});
+            return roll?.toMessage({speaker: {actor: character}});
         }
 
         if (!this.isRoll || !target.matches('.dice-roll button')) return;
@@ -125,7 +128,7 @@ class HeartChatMessage extends ChatMessage {
             case 'roll-stress': {
                 if (!(roll instanceof HeartRoll) || !this.showStressRollButton) return;
                 const stress = await StressRoll.build({
-                    character: roll.options.character, result: roll.result
+                    character: roll.options.character, result: roll.result, actionTotal: roll.total
                 });
                 if (!stress || !this.showStressRollButton) return;
                 await this._addFollowUp(stress, 'stress-roll', 'showStressRoll3dDice');
@@ -138,12 +141,13 @@ class HeartChatMessage extends ChatMessage {
                 await stress.takeStress(character, resistance, ignoreProtection, this);
                 break;
             }
-            case 'roll-fallout':
-                if (!this.stressRoll || !this.showFalloutRollButton) return;
-                await this._addFollowUp(await FalloutRoll.build({
-                    character: this.stressRoll.options.character
-                }), 'fallout-roll', 'showFalloutRoll3dDice');
+            case 'roll-fallout': {
+                if (!this.showFalloutRollButton) return;
+                const fallout = await FalloutRoll.build({character: this.stressRoll.options.character});
+                if (!fallout || !this.showFalloutRollButton) return;
+                await this._addFollowUp(fallout, 'fallout-roll', 'showFalloutRoll3dDice');
                 break;
+            }
             case 'clear-stress':
                 if (!this.showClearStressButton) return;
                 await this.falloutRoll.clearStress(this);
@@ -155,27 +159,35 @@ class HeartChatMessage extends ChatMessage {
     }
 
     async updateStress(actor, action, getChanges, resistance) {
-        if (!this.canManageRoll || !actor.canUserModify(game.user, 'update')) {
-            throw new Error(game.i18n.localize('heart.rolls.no-permission'));
-        }
-        // In 14.371 a preUpdate hook can drop just the message from modifyBatch. Claim the card first.
-        const button = `show-${action}-button`;
-        const flags = {[button]: false};
-        if (action === 'take-stress') {
-            flags['stress-resistance'] = resistance;
-            flags['show-fallout-roll-button'] = false;
-        }
-        await this._saveStressFlags(flags);
+        // Different cards can target the same track. Read its value only after prior writes finish.
+        return actor.stressQueue.add(async () => {
+            if (!this.canManageRoll || !actor.canUserModify(game.user, 'update')) {
+                throw new Error(game.i18n.localize('heart.rolls.no-permission'));
+            }
+            const taking = action === 'take-stress';
+            if (!(taking ? this.showTakeStressButton : this.showClearStressButton)) return;
 
-        try {
+            // In 14.371 a preUpdate hook can drop just the message from modifyBatch. Claim the card first.
+            const button = `show-${action}-button`;
+            const flags = {[button]: false};
+            if (taking) {
+                flags['stress-resistance'] = resistance;
+                flags['show-fallout-roll-button'] = false;
+            }
+            await this._saveStressFlags(flags);
+
             const changes = getChanges();
             if (!Object.keys(changes).length) return;
-            if (!await actor.update(changes)) throw new Error(game.i18n.localize('heart.rolls.incomplete-update'));
-        } catch (error) {
-            await this._saveStressFlags({[button]: true});
-            throw error;
-        }
-        if (action === 'take-stress') await this._saveStressFlags({'show-fallout-roll-button': true});
+
+            // An explicit veto is safe to retry. A thrown error may come after the write committed.
+            if (!await actor.update(changes)) {
+                const restore = {[button]: true};
+                if (taking) restore['stress-resistance'] = null;
+                await this._saveStressFlags(restore);
+                throw new Error(game.i18n.localize('heart.rolls.incomplete-update'));
+            }
+            if (taking) await this._saveStressFlags({'show-fallout-roll-button': true});
+        });
     }
 
     async _saveStressFlags(flags) {
@@ -186,10 +198,10 @@ class HeartChatMessage extends ChatMessage {
 
     async _addFollowUp(roll, flag, setting) {
         await roll.evaluate();
+        await this._saveStressFlags({[flag]: roll.toJSON()});
         if (game.dice3d && game.settings.get('heart', setting)) {
             await game.dice3d.showForRoll(roll, game.user, true);
         }
-        await this.setFlag('heart', flag, roll.toJSON());
     }
 }
 

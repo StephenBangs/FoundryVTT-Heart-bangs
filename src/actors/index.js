@@ -3,6 +3,11 @@ import sheet_modules from './*/sheet.js';
 import proxies from './*/proxy.js';
 
 class HeartActor extends Actor {
+    get stressQueue() {
+        if (!this._stressQueue) this._stressQueue = new foundry.utils.Semaphore(1);
+        return this._stressQueue;
+    }
+
     get proxy() {
         if(this._proxy === undefined && this.constructor.proxies[this.type] !== undefined) {
             this._proxy = this.constructor.proxies[this.type](this);

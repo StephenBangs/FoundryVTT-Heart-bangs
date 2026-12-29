@@ -66,6 +66,10 @@ Again, this might result in chat messages like:
 ![Success roll](readme-imgs/heartrollsuccess.png)
 ![Failure roll](readme-imgs/heartrollfailure.png)
 
+Each other character with the selected skill or domain can contribute one helper die, even if the roller
+lacks that trait. When the result calls for stress, the card lists the helpers. Resolve their stress separately;
+the card does not change their sheets.
+
 If Risky or Dangerous removes the whole pool, the replacement D10 gives a failure on 1–9 and success at a cost
 on 10. A 1 on this die does not double stress.
 
@@ -89,15 +93,22 @@ which might result in:
 
 ![Stress chat message](readme-imgs/heartstressresult.png)
 
+On a 6–7, if the character was only trying to avoid harm, check **Passive action** when rolling stress from
+the action card. Select the original die; the system steps it down once, to a minimum of D4.
+
 Click "Take Stress" to apply the roll to the chosen resistance. If protection absorbs the whole roll, the card
 ends without a fallout check, even if the character already has stress. Follow-up buttons require permission to
 update both the character and the chat message. A GM can resolve a card that a player cannot edit.
+
+Have one person resolve a character's cards at a time. Updates queue in one client, not across computers.
+If a save fails and the button stays hidden, check the character's stress before making any manual correction.
 
 ![Take Stress button](readme-imgs/hearttakestressbutton.png)
 
 ### Fallout
 
-When a character takes stress, use "Roll Fallout" on the chat card. You can also roll fallout with the following:
+Only the GM rolls for fallout. Once a character takes stress, the GM can use "Roll Fallout" on the chat
+card, including a player's card. The GM can also use:
 * "Roll Fallout" button in a Character sheet
 * "Prepare Fallout Roll" Macro
 

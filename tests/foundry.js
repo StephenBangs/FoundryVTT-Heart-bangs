@@ -49,9 +49,25 @@ function boot(t) {
     const localize = key => translations[key] ?? key;
     const Handlebars = handlebars.create();
     Handlebars.registerHelper({
-        localize, and: (a, b) => a && b, eq: (a, b) => a === b, lt: (a, b) => a < b
+        localize, and: (a, b) => a && b, or: (a, b) => a || b, eq: (a, b) => a === b, lt: (a, b) => a < b,
+        checked: value => value ? 'checked' : '', editor: content => content, selectOptions: () => ''
     });
-    const renderTemplate = (path, data) => Handlebars.partials[path](data);
+    // Foundry 14 lets templates read prototype getters such as item.proxy.
+    const renderTemplate = (path, data) => Handlebars.partials[path](data, {
+        allowProtoMethodsByDefault: true, allowProtoPropertiesByDefault: true
+    });
+
+    // Like Foundry's Collection: a Map that iterates values and has array helpers.
+    class Collection extends Map {
+        [Symbol.iterator]() { return this.values(); }
+        get contents() { return Array.from(this.values()); }
+        filter(fn) { return this.contents.filter(fn); }
+        find(fn) { return this.contents.find(fn); }
+        map(fn) { return this.contents.map(fn); }
+        reduce(fn, initial) { return this.contents.reduce(fn, initial); }
+        some(fn) { return this.contents.some(fn); }
+    }
+    let lastId = 0;
 
     class Semaphore {
         constructor() { this.pending = Promise.resolve(); }
@@ -88,7 +104,10 @@ function boot(t) {
         }
     }
     class Item extends Document {
+        // Foundry documents own a copy of their source, so cached child documents can go stale.
+        constructor(data, options) { super({...data, system: structuredClone(data.system)}, options); }
         static get TYPES() { return model.Item.types; }
+        testUserPermission(user) { return user.isGM; }
         get uuid() { return `Item.${this.id}`; }
         get transferredEffects() { return Array.from(this.effects.values()).filter(effect => effect.transfer); }
         toObject() { return {_id: this.id, type: this.type, system: this.system}; }
@@ -129,7 +148,7 @@ function boot(t) {
     }
 
     Object.assign(window, {
-        Actor, Item, Roll, ChatMessage, Handlebars, Collection: Map,
+        Actor, Item, Roll, ChatMessage, Handlebars, Collection,
         Hooks: {on: hooks.set.bind(hooks), once: hooks.set.bind(hooks), onError(location, error) { throw error; }},
         CONFIG: {
             Actor: {typeLabels: {}}, Item: {typeLabels: {}}, ChatMessage: {}, Dice: {rolls: []},
@@ -147,7 +166,7 @@ function boot(t) {
                 }},
                 handlebars: {renderTemplate}, api: {DialogV2: {}}
             },
-            utils: {Semaphore, mergeObject: Object.assign, escapeHTML: Handlebars.escapeExpression, flattenObject,
+            utils: {Semaphore, mergeObject: Object.assign, randomID: () => `id${++lastId}`.padStart(16, '0'), escapeHTML: Handlebars.escapeExpression, flattenObject,
                 expandObject: data => assignPaths({}, data)}
         },
         game: {

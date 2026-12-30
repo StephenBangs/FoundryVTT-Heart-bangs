@@ -1,7 +1,10 @@
+import {grantEffects} from '../ability/grants';
+
 export default {
     'class': function Class(item) {
         const skillId = foundry.utils.randomID();
         const domainId = foundry.utils.randomID();
+        const grantIds = new Map();
         return {
             get effects() {
                 const effect = (_id, name, key) => new CONFIG.ActiveEffect.documentClass({
@@ -19,6 +22,7 @@ export default {
                 if (game.heart.domains.includes(core_domain)) {
                     effects.push(effect(domainId, "Core Domain from Class", `system.domains.${core_domain}.value`));
                 }
+                effects.push(...grantEffects(item, grantIds));
                 return effects;
             }
         };

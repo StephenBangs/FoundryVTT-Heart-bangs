@@ -48,33 +48,40 @@ vermissian_knight:
         name: class.vermissian_knight.abilities.minor.armour_plating.name
         description: class.vermissian_knight.abilities.minor.armour_plating.description
       black_knight:
+        grants: {domains: [occult]}
         name: class.vermissian_knight.abilities.minor.black_knight.name
         description: class.vermissian_knight.abilities.minor.black_knight.description
       knight_protector:
+        grants: {skills: [kill]}
         name: class.vermissian_knight.abilities.minor.knight_protector.name
         description: class.vermissian_knight.abilities.minor.knight_protector.description
       hellwalker:
+        grants: {domains: [cursed]}
         name: class.vermissian_knight.abilities.minor.hellwalker.name
         description: class.vermissian_knight.abilities.minor.hellwalker.description
       phantom_lens:
+        grants: {skills: [hunt]}
         name: class.vermissian_knight.abilities.minor.phantom_lens.name
         description: class.vermissian_knight.abilities.minor.phantom_lens.description
       protector_s_gauntlet:
         name: class.vermissian_knight.abilities.minor.protector's_gauntlet.name
         description: class.vermissian_knight.abilities.minor.protector's_gauntlet.description
       sanguinary_array:
+        grants: {skills: [discern]}
         name: class.vermissian_knight.abilities.minor.sanguinary_array.name
         description: class.vermissian_knight.abilities.minor.sanguinary_array.description
       stalwart:
         name: class.vermissian_knight.abilities.minor.stalwart.name
         description: class.vermissian_knight.abilities.minor.stalwart.description
       steelbones:
+        grants: {skills: [endure]}
         name: class.vermissian_knight.abilities.minor.steelbones.name
         description: class.vermissian_knight.abilities.minor.steelbones.description
       student_of_the_sages:
         name: class.vermissian_knight.abilities.minor.student_of_the_sages.name
         description: class.vermissian_knight.abilities.minor.student_of_the_sages.description
       tunnel_rat:
+        grants: {domains: [warren]}
         name: class.vermissian_knight.abilities.minor.tunnel_rat.name
         description: class.vermissian_knight.abilities.minor.tunnel_rat.description
       well_travelled:
@@ -220,24 +227,31 @@ junk_mage:
         name: class.junk_mage.abilities.minor.by_any_means.name
         description: class.junk_mage.abilities.minor.by_any_means.description
       frontier_etiquette:
+        grants: {domains: [haven]}
         name: class.junk_mage.abilities.minor.frontier_etiquette.name
         description: class.junk_mage.abilities.minor.frontier_etiquette.description
       litanies_of_false_power:
+        grants: {domains: [religion]}
         name: class.junk_mage.abilities.minor.litanies_of_false_power.name
         description: class.junk_mage.abilities.minor.litanies_of_false_power.description
       mark_of_hunger:
+        grants: {skills: [delve]}
         name: class.junk_mage.abilities.minor.mark_of_hunger.name
         description: class.junk_mage.abilities.minor.mark_of_hunger.description
       mark_of_the_phantom:
+        grants: {skills: [evade]}
         name: class.junk_mage.abilities.minor.mark_of_the_phantom.name
         description: class.junk_mage.abilities.minor.mark_of_the_phantom.description
       mark_of_shadow:
+        grants: {skills: [sneak]}
         name: class.junk_mage.abilities.minor.mark_of_shadow.name
         description: class.junk_mage.abilities.minor.mark_of_shadow.description
       mark_of_the_weaver:
+        grants: {skills: [mend]}
         name: class.junk_mage.abilities.minor.mark_of_the_weaver.name
         description: class.junk_mage.abilities.minor.mark_of_the_weaver.description
       rust_and_iron:
+        grants: {domains: [technology]}
         name: class.junk_mage.abilities.minor.rust_and_iron.name
         description: class.junk_mage.abilities.minor.rust_and_iron.description
       siphon_of_fortune:
@@ -247,6 +261,7 @@ junk_mage:
         name: class.junk_mage.abilities.minor.warding_spells.name
         description: class.junk_mage.abilities.minor.warding_spells.description
       wretched_and_glorious:
+        grants: {domains: [cursed]}
         name: class.junk_mage.abilities.minor.wretched_and_glorious.name
         description: class.junk_mage.abilities.minor.wretched_and_glorious.description
     major:
@@ -391,30 +406,38 @@ deep_apiarist:
         description: class.deep_apiarist.abilities.core.release_the_swarm.description
     minor:
       perfect_machine:
+        grants: {domains: [technology]}
         name: class.deep_apiarist.abilities.minor.perfect_machine.name
         description: class.deep_apiarist.abilities.minor.perfect_machine.description
       apisambulation:
+        grants: {skills: [delve]}
         name: class.deep_apiarist.abilities.minor.apisambulation.name
         description: class.deep_apiarist.abilities.minor.apisambulation.description
       hiveborn:
+        grants: {domains: [warren]}
         name: class.deep_apiarist.abilities.minor.hiveborn.name
         description: class.deep_apiarist.abilities.minor.hiveborn.description
       hunter_of_the_damned:
+        grants: {skills: [hunt]}
         name: class.deep_apiarist.abilities.minor.hunter_of_the_damned.name
         description: class.deep_apiarist.abilities.minor.hunter_of_the_damned.description
       intoxicant:
+        grants: {skills: [compel]}
         name: class.deep_apiarist.abilities.minor.intoxicant.name
         description: class.deep_apiarist.abilities.minor.intoxicant.description
       intrusion:
+        grants: {domains: [wild]}
         name: class.deep_apiarist.abilities.minor.intrusion.name
         description: class.deep_apiarist.abilities.minor.intrusion.description
       many_eyes:
+        grants: {skills: [discern]}
         name: class.deep_apiarist.abilities.minor.many_eyes.name
         description: class.deep_apiarist.abilities.minor.many_eyes.description
       perfect_structure:
         name: class.deep_apiarist.abilities.minor.perfect_structure.name
         description: class.deep_apiarist.abilities.minor.perfect_structure.description
       thrice_warded:
+        grants: {domains: [cursed]}
         name: class.deep_apiarist.abilities.minor.thrice_warded.name
         description: class.deep_apiarist.abilities.minor.thrice_warded.description
       uncanny_biology:
@@ -513,7 +536,7 @@ heretic:
     skill: mend
     domain: religion
     resource:
-      heartsbloom_rose_in_a_glass_jar:
+      a_single_devotional_candle_that_burns_with_a_silver_flame:
         name: class.heretic.traits.resource.a_single_devotional_candle_that_burns_with_a_silver_flame.name
         dice: d6
         domain: religion
@@ -562,18 +585,27 @@ heretic:
         name: class.heretic.abilities.core.ministrations.name
         description: class.heretic.abilities.core.ministrations.description
     minor:
+      blessed_deprivation:
+        grants: {domains: [desolate]}
       grave_duty:
+        grants: {domains: [warren]}
       the_goddess_gifts:
       the_left_hand_of_the_goddess:
+        grants: {skills: [kill]}
       liars_burden:
+        grants: {skills: [discern]}
       incandescent_communion:
+        grants: {domains: [cursed]}
       righteous_rhetoric:
+        grants: {skills: [compel]}
       rite_of_placidity:
       sacred_tattoo:
       shard_of_the_temple_door:
+        grants: {skills: [endure]}
       tomes_of_knowledge:
       unwavering_faith:
       words_of_grace:
+        grants: {domains: [haven]}
     major:
       oath_of_community:
         nested_abilities:
@@ -619,7 +651,7 @@ cleaver:
           type: kill
       group_1:
         cleaver:
-          dice: d6
+          dice: d8
           type: kill
           tags:
             - brutal
@@ -643,17 +675,25 @@ cleaver:
       the_red_feast:
     minor:
       call_of_the_wild:
+        grants: {domains: [wild]}
       darkling_eyes:
+        grants: {skills: [delve]}
       desperate_measures:
+        grants: {domains: [desolate]}
       dominion:
       fell_metabolism:
+        grants: {skills: [endure]}
       fractured_form:
+        grants: {skills: [evade]}
       gut_instinct:
       inhuman:
       pitchskin:
+        grants: {skills: [sneak]}
       symbiotic:
       twisting_territory:
+        grants: {domains: [warren]}
       unmaking_claws:
+        grants: {skills: [kill]}
       vessel:
     major:
       bloodbound_beast:
@@ -726,16 +766,24 @@ deadwalker:
     minor:
       adept:
       deathless:
+        grants: {skills: [endure]}
       dirt_under_the_fingernails:
+        grants: {domains: [warren]}
       explorer:
       grail_armour:
       grim_reaper:
+        grants: {skills: [kill]}
       the_harvest:
+        grants: {domains: [wild]}
       last_rites:
+        grants: {domains: [religion]}
       marked_for_death:
+        grants: {skills: [hunt]}
       shadow:
+        grants: {skills: [sneak]}
       survivor:
       tattered_soul:
+        grants: {domains: [cursed]}
       walking_reliquary:
     major:
       descent:
@@ -773,6 +821,8 @@ hound:
     domain: haven
     resource:
       bottle_of_rotgut_liquor:
+        dice: d6
+        domain: haven
     equipment:
       group_1:
         standard_issue_legrande_rifle:
@@ -808,15 +858,23 @@ hound:
     minor:
       advanced_training:
       the_better_part_of_valour:
+        grants: {skills: [evade]}
       close_quarters:
+        grants: {domains: [warren]}
       custodian:
+        grants: {skills: [mend]}
       echoes_of_the_33rd:
+      hard_as_nails:
       kill_count:
+        grants: {skills: [kill]}
       liquid_courage:
       marshal:
+        grants: {skills: [compel]}
       our_glorious_lady:
+        grants: {domains: [religion]}
       quartermaster_training:
       round_the_next_corner:
+        grants: {skills: [delve]}
       sergeant:
     major:
       condemn:
@@ -889,17 +947,26 @@ incarnadine:
       mutually_assured_destruction:
     minor:
       a_red_and_bloody_business:
+        grants: {skills: [kill]}
       an_eye_for_the_strange:
+        grants: {domains: [occult]}
       better_safe_than_sorry:
       creative_acquisitions:
+        grants: {skills: [sneak]}
       creative_book_keeping:
       eyes_in_the_back_of_your_head:
+        grants: {skills: [discern]}
       jack_of_all_trades:
       lost_it_all:
+        grants: {domains: [desolate]}
       make_do:
+        grants: {skills: [mend]}
       on_the_run:
+        grants: {skills: [evade]}
       priest_of_incarne:
+        grants: {domains: [religion]}
       red_marketeer:
+        grants: {domains: [warren]}
       valuable_asset:
       areas_of_opportunity:
     major:
@@ -916,6 +983,7 @@ incarnadine:
       crave:
         nested_abilities:
           addict:
+          viral:
           conditioning:
       debtors_reds:
         nested_abilities:
@@ -963,7 +1031,7 @@ witch:
         physikers_bag:
           type: mend
           resistances:
-            blood
+            - blood
           dice: d6
   abilities:
     core:
@@ -972,17 +1040,25 @@ witch:
     minor:
       a_mind_of_many_doorways:
       blood_quiet:
+        grants: {skills: [sneak]}
       books_of_lore:
       charms_and_wards:
       distinguished_lineage:
+        grants: {domains: [haven]}
       divinity:
+        grants: {domains: [religion]}
       heart_wise:
       implacable:
+        grants: {skills: [endure]}
       the_old_blood:
+        grants: {skills: [discern]}
       ramblewyrd:
+        grants: {domains: [cursed]}
       red_dominion:
       wild_witch:
+        grants: {domains: [wild]}
       witch_spit:
+        grants: {skills: [mend]}
     major:
       ascendancy:
         nested_abilities:

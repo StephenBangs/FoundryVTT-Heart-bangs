@@ -50,7 +50,11 @@ non-GM player and decide how to distribute the fork. Run `npm test` for every co
    Windows→WSL port forwarding (`netsh interface portproxy` or WSL `networkingMode=mirrored`), a Windows Firewall
    rule, and a router port forward, because UPnP can't work from behind WSL's NAT.
 2. **Release/distribution.** Whether to publish releases from this fork (manifest URLs currently point upstream) or
-   just install from a local build.
+   just install from a local build. Related: `build-local` hard-codes `build-manifest -- 0.8.6` (upstream leftover
+   since 2023-09-11, `5358818`), so local builds call themselves **v0.8.6** although the branch contains upstream's
+   0.9.4 tag. Releases get the number from `release.yml`'s `version` input. The startup changelog stops at v0.8.7.
+   Because the built `manifest` URL points at upstream (0.9.4, Foundry 12), Foundry's update check may offer that
+   as an "update" over this v14 build (not tested). Pick a fork version (e.g. `0.10.0`) together with the URLs.
 
 ## Backlog — Issue #1 (v14 migration)
 
@@ -72,6 +76,8 @@ non-GM player and decide how to distribute the fork. Run `npm test` for every co
 
 ### Tooling / packaging
 
+- [ ] GitHub Actions has never run in this fork (the API lists 0 workflow runs on any branch). Enable workflows
+      in the fork's Actions tab and confirm `check-build.yml` (Node from `.nvmrc`, `node --test`) passes on GitHub.
 - [ ] Pack `_id`s are random on every build (`dev-utils/build-packs.js:7`); consider stable IDs so compendium links
       and re-imports survive rebuilds (relevant to v14's stricter `keepId` duplicate checks).
 - [ ] Add a `deploy`/copy script for the WSL → Windows Foundry Data folder workflow.
@@ -88,22 +94,34 @@ Decision (Stephen): **the 2026 book wins**; fix these in dedicated, scoped chang
 Rules context: [`.github/instructions/heart_game_rules.instructions.md`](./.github/instructions/heart_game_rules.instructions.md).
 Confirm roll behaviour in a running 14.371 world before changing it.
 
-Pack data (`pack-data/`):
+Pack data (`pack-data/`) — fixed 2026-12-30 (see *Completed log*):
 
-- [ ] `classes/classes.yaml:775` — Hound resource `bottle_of_rotgut_liquor` is null, so it builds with the template
-      defaults (d4, cursed); book: D6 Haven.
-- [ ] `classes/classes.yaml` — missing 2026 minor abilities: Heretic **Blessed Deprivation**, Hound **Hard as Nails**
-      (needs en.json keys too).
-- [ ] `classes/classes.yaml:621-622` — Cleaver's signature "Cleaver" weapon is d6; 2026 book lists Kill D8.
-- [ ] `classes/classes.yaml:516` — Heretic resource map key `heartsbloom_rose_in_a_glass_jar` was copied from Deep
-      Apiarist (cosmetic; the explicit `name:` and `domain: religion` are correct).
-- [ ] `classes/classes.yaml:393` — Deep Apiarist "Perfect Machine" is "A Perfect Machine" in the book (name only).
-- [ ] Mend equipment in `classes.yaml` doesn't record which resistance it heals (book: "Mend Blood D6" etc.).
-- [ ] `fallouts/fallouts.yaml:27` — `aetheric_scourge` is listed as a Minor Echo fallout; in the book it's the spell
-      granted by the Mind fallout *Collateral Magic*, not a standalone fallout. Book also cross-lists *Shattered*
-      under Minor Supplies (YAML: Blood only).
+- [x] Hound resource `bottle_of_rotgut_liquor` → D6 Haven; Heretic resource key renamed to its candle name.
+- [x] Added Heretic **Blessed Deprivation**, Hound **Hard as Nails** and Incarnadine **Crave → Viral** (en.json
+      already had their text).
+- [x] Cleaver's signature "Cleaver" weapon → Kill D8; "Perfect Machine" → "A Perfect Machine"; "Deadeye" → "Dead Eye".
+- [x] Witch *Physiker's bag* `resistances: [blood]` (was a scalar, so no resistance showed).
+- [x] Deep Apiarist **Thrice-warded** lang key typo (en/pt) and "Yo ur"; "wit hmastery" typo.
+- [x] Ability text drift: Lair Endure+Occult, Oath of Sagacity weapon tags, Implacable "+1 protection in a resistance",
+      Quartermaster Training "Kill D6", Recharge "domains", 5 page cross-references (Angel, Forest, Grey, Hive, bonds).
+- [x] `aetheric_scourge` removed from Minor Echo; its spell text now ends the Mind fallout *Collateral Magic*.
+      *Shattered* added to Minor Supplies ("[also: Blood]"), following the per-resistance duplicate convention.
+- [x] Ability automation decision: **unconditional skill/domain grants are automated** (72 `grants:` in
+      `classes.yaml`/`callings.yaml`, checked against the book). An active ability (owned, class child under an active
+      parent chain, or calling core) adds a derived override effect, like the class core skill/domain. Players tick
+      "Gain one of …" choices in the ability sheet's *Grants* box.
+- [ ] Still manual: protection bonuses, spell/ability "weapons", and conditional or temporary grants (Oath of Fury,
+      Wild Hunt, Vermissian Plate, Temporary Perfection, …). Consider effects for "+N protection" later.
+- [ ] **Existing worlds:** classes/abilities already on characters keep their old data without `grants`. Re-add the
+      class from the compendium, or tick the trait in each ability's *Grants* box.
+- Known limit: a granted skill/domain shows ticked on the character sheet but can't be unticked there (AppV1 drops
+  effect-overridden fields, same as the class core skill). Deactivate the ability or untick its grant instead.
 - *Checked OK:* fallout lists (47 minor / 42 major / 21 critical), calling beats, class core skills/domains,
   Vermissian Knight and Witch ability tiers (the OCR had them wrong, the YAML is right).
+- *Checked OK (2026-12-28 class/spell audit of the built pack):* all 9 classes; every book ability is present at the
+  right tier except the gaps above; Heretic oath and Knight *Back-to-Back* nesting is right (the OCR interleaves
+  columns); class equipment/resources match the book apart from the Cleaver and Hound items above; callings
+  (5 callings, 5 core abilities, 163 beats) and fallouts (110) have no unresolved lang keys.
 
 Sheets / templates:
 
@@ -128,6 +146,19 @@ Sheets / templates:
 - [ ] A second (player) user connecting from another machine.
 
 ## Completed log
+
+- **2026-12-30** — `#1` / `1-update-to-v14-foundry`: Fixed the class/spell audit findings (*Rules fidelity*) and
+  automated unconditional ability skill/domain grants (`src/items/ability/grants.js`, class/calling/ability proxies,
+  `HeartActor#allApplicableEffects`, ability-sheet *Grants* box, `grants:` validated by `build-packs.js`). 30 Node
+  tests and ESLint pass; new `tests/packs.test.js` checks built pack keys, dice, resistances, resources and grants.
+  *Verified in 14.371* (temporary actor, deleted): class/calling/owned/nested grants applied, a child toggle via
+  Foundry's real update order took effect immediately, stored traits stayed false, roll pool
+  `{1d10[Base],1d10[Kill],1d10[Cursed]}kh`; ticking Hunt on an old-data owned ability and Wild on a nested class
+  ability granted them; the character sheet rendered without errors. Packs in that world were not reinstalled.
+- **2026-12-28** — `#1` / `1-update-to-v14-foundry`: Audited the built classes pack against the 2026 book (names,
+  tiers, nested minors, numeric sentences, equipment) and ran real pack items in the jsdom harness. Found 3 data
+  gaps (Physiker's bag resistance, Thrice-warded lang key, Crave/Viral) and ability-text drift; recorded under
+  *Rules fidelity*. Corrected the stale "Mend equipment doesn't record its resistance" item.
 
 - **2026-12-28** — `#1` / `1-update-to-v14-foundry`: Reviewed `2360996` against the 2026 Delve Edition
   (pp. 76–81). *Verified in 14.371* two simultaneous cards with 4 stress vs 1 protection changed Blood

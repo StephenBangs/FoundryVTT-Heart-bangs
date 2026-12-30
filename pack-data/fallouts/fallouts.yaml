@@ -24,7 +24,6 @@ minor:
     buboes:
     conduit:
     dejavu:
-    aetheric_scourge:
     exodus:
     follower:
     glitch:
@@ -50,6 +49,7 @@ minor:
     empty:
     half_rations:
     out_of_ammo:
+    shattered:
     used_up:
 major:
   blood:

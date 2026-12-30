@@ -116,6 +116,76 @@ test('class traits contribute dice through actor effects without changing stored
     assert.equal(await pool(), '{1d10[Base]}kh');
 });
 
+test('active class, calling and owned abilities grant skills and domains; nested grants need an active parent', async t => {
+    const {CONFIG, game} = boot(t);
+    const templates = game.model.Actor.templates;
+    const system = structuredClone(Object.assign({}, ...game.model.Actor.character.templates.map(name => templates[name])));
+    const actor = new CONFIG.Actor.documentClass({_id: 'hero', type: 'character', system: structuredClone(system), items: []});
+    game.actors.set(actor.id, actor);
+    const ability = (active, grants = {}, children = {}) => ({type: 'ability', system: {active, grants, children}});
+    const Item = CONFIG.Item.documentClass;
+    const class_ = new Item({_id: 'class', type: 'class', system: {core_skill: '', core_domain: '', children: {
+        endure: ability(true, {skills: {endure: true}}),
+        cursed: ability(false, {domains: {cursed: true}}),
+        unchosen: ability(true, {skills: {sneak: false, flying: true}}),
+        spell: ability(false, {}, {kill: ability(true, {skills: {kill: true}})}),
+        oath: ability(true, {}, {wild: ability(true, {domains: {wild: true}}), hunt: ability(false, {skills: {hunt: true}})}),
+        bag: {type: 'equipment', system: {active: true, grants: {skills: {mend: true}}}}
+    }}}, {parent: actor});
+    const calling = new Item({_id: 'calling', type: 'calling', system: {children: {
+        methods: ability(true, {skills: {discern: true}})
+    }}}, {parent: actor});
+    const owned = new Item({_id: 'owned', type: 'ability', ...ability(true, {domains: {haven: true}})}, {parent: actor});
+    const shelved = new Item({_id: 'shelved', type: 'ability', ...ability(false, {skills: {compel: true}})}, {parent: actor});
+    actor.items.push(class_, calling, owned, shelved);
+    class_.children;
+
+    const traits = () => {
+        actor.system = structuredClone(system);
+        actor.applyActiveEffects();
+        const on = group => Object.keys(actor.system[group]).filter(id => actor.system[group][id].value).sort();
+        return {skills: on('skills'), domains: on('domains')};
+    };
+    assert.deepEqual(traits(), {skills: ['discern', 'endure'], domains: ['haven', 'wild']});
+    const ids = [...actor.heart_effects.keys()];
+    assert.deepEqual([...actor.heart_effects.keys()], ids, 'derived effect ids stay stable between reads');
+
+    const roll = await game.heart.rolls.HeartRoll.build({
+        character: actor.id, difficulty: 'standard', skill: 'endure', domain: 'wild', mastery: false, helpers: []
+    });
+    assert.equal(roll._formula, '{1d10[Base], 1d10[Endure], 1d10[Wild]}kh');
+
+    // Foundry re-prepares the actor before HeartItem#_onUpdate refreshes cached children.
+    await class_.update({'system.children.cursed.system.active': true, 'system.children.endure.system.active': false});
+    await class_.update({'system.children.spell.system.active': true, 'system.children.oath.system.active': false});
+    await owned.update({'system.active': false});
+    await shelved.update({'system.active': true});
+    assert.deepEqual(traits(), {skills: ['compel', 'discern', 'kill'], domains: ['cursed']});
+    assert.equal(class_.children.get('cursed').system.active, false, 'the cache is stale but grants are not');
+});
+
+test('the ability sheet shows its grants as editable trait checkboxes', async t => {
+    const {CONFIG, foundry, window} = boot(t);
+    const item = new CONFIG.Item.documentClass({_id: 'ability', type: 'ability', name: 'Gut Instinct', system: {
+        active: true, description: '', type: 'minor', grants: {skills: {kill: true}, domains: {}}, children: {}
+    }});
+    const render = async editable => {
+        const element = window.document.createElement('div');
+        element.innerHTML = await foundry.applications.handlebars.renderTemplate('heart:items/ability/sheet.html', {
+            document: item, item, system: item.system, editable, user: {isGM: true},
+            skills: {evade: 'Evade', kill: 'Kill'}, domains: {wild: 'Wild'}
+        });
+        return name => element.querySelector(`input[name="system.grants.${name}"]`);
+    };
+    let input = await render(true);
+    assert.equal(input('skills.kill').checked, true);
+    assert.equal(input('skills.evade').checked, false);
+    assert.equal(input('domains.wild').disabled, false);
+    input = await render(false);
+    assert.equal(input('skills.kill').checked, true);
+    assert.equal(input('domains.wild').disabled, true);
+});
+
 test('item links support native preview clicks and synchronous drag data; other links use core', async t => {
     const {CONFIG, window, foundry} = boot(t);
     const item = {uuid: 'Item.parent.@Item.child', name: 'Test', type: 'tag', documentName: 'Item'};

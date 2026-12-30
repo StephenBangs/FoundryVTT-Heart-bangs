@@ -53,6 +53,22 @@ function cloneTag(name) {
     return Object.assign({}, stored.tags[new_name], { _id: randomID(), name: new_name });
 }
 
+const traitTemplates = require('../src/actors/base/template.json').Actor.templates;
+const traitIds = {
+    skills: Object.keys(traitTemplates.skills.skills),
+    domains: Object.keys(traitTemplates.domains.domains),
+};
+
+function parseGrants(grants = {}, keyable) {
+    for (const kind of Object.keys(grants)) {
+        if (traitIds[kind] === undefined) throw `invalid grant type ${kind} in ${keyable}`;
+    }
+    return Object.fromEntries(Object.entries(traitIds).map(([kind, valid]) => [kind, Object.fromEntries((grants[kind] || []).map(id => {
+        if (!valid.includes(id)) throw `invalid ${kind} grant ${id} in ${keyable}`;
+        return [id, true];
+    }))]));
+}
+
 function parseAbilities(abilities, type = 'minor', keyable) {
     return Object.entries(abilities).map(([key, data]) => {
         data = data || {};
@@ -64,6 +80,7 @@ function parseAbilities(abilities, type = 'minor', keyable) {
                 active: type === "core",
                 description: data.description || `${keyable}.${key}.description`,
                 type: data.type || type,
+                grants: parseGrants(data.grants, `${keyable}.${key}`),
                 children: Object.assign({}, ...parseAbilities(data.nested_abilities || [], 'minor', `${keyable}.${key}.nested_abilities`).map(x => ({ [x._id]: x }))),
             }
         }

@@ -105,6 +105,11 @@ heart_game_pdf_and_md/  Local rulebook PDFs/OCR markdown/sheet PNGs (gitignored,
   as plain data under `system.children`. `HeartItem` (`src/items/index.js`) materializes them as in-memory documents
   with a `parentItem`; child UUIDs look like `<parentUuid>.@<childUuid>`. Updates/deletes on a child are routed
   through the parent. Be careful here — it is the most fragile part of the system.
+- **Derived trait effects.** The class core skill/domain and active abilities' `system.grants.{skills,domains}` become
+  in-memory override effects via the class/calling/ability proxies and `HeartActor#allApplicableEffects`; stored
+  traits stay untouched. `src/items/ability/grants.js` reads `system.children` **source data**, because Foundry
+  re-prepares the actor before `HeartItem#_onUpdate` refreshes cached children. Pack YAML lists grants as
+  `grants: {skills: [x]}`; `build-packs.js` rejects unknown ids.
 - **i18n.** Strings live in `static/lang/<lang>.json` under the `heart.*` namespace. Use the `localizeHeart` helper
   (Handlebars and `window.localizeHeart`), which falls back to the raw key if no translation exists. Pack content uses
   translation keys as names, localized on `preCreateItem`/`preCreateActor`. Add new keys to `en.json` at minimum.
@@ -130,7 +135,7 @@ Run from the repo root:
 ```shell
 npm ci                 # install exact deps from package-lock.json
 npm test               # full dev build into dist/ followed by node --test
-npm run build-local    # just the build (code + manifest v0.8.6 + packs + template.json + static)
+npm run build-local    # just the build (code + manifest with hard-coded version 0.8.6 + packs + template.json + static)
 npx eslint src dev-utils   # syntax/parse check only — .eslintrc enables no rules
 ```
 
@@ -160,6 +165,10 @@ Ordering gotchas:
   license or network is required. Mock the Foundry boundary, not the Heart behavior under test.
 - Start with a failing regression case when fixing a bug. Exercise observable results (DOM actions, document
   updates, roll outcomes), not just implementation details. Keep shared fixtures small and isolated.
+- `tests/packs.test.js` reads a temp copy of the built LevelDB packs through `@foundryvtt/foundryvtt-cli` and checks
+  data invariants (lang keys exist, dice/resistances/domains valid, grants match their rules text).
+- The harness `Collection` iterates values like Foundry's; harness `Item`s copy their `system` data and `update()`
+  skips `_onUpdate`, so cached children go stale as they do during Foundry's actor re-preparation.
 - After a build, `node --test tests/rolls.test.js` runs one file quickly. **Rebuild after source changes**:
   tests read `dist/`, not `src/`. Both CI workflows run `node --test` after assembling the production build.
 - Tests use deterministic dice, in-memory document updates, simple ownership checks and effect overrides. They

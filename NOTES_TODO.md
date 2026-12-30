@@ -151,6 +151,15 @@ Sheets / templates:
 
 ## Completed log
 
+- **2026-12-30** — `#1`: Re-ran upstream tag `0.9.4` (built with `build-local`) in WSL Foundry 14.371 to record what
+  originally broke. `init` dies at `Compendium.defaultOptions.template` (the v14 `Compendium` is AppV2 and has no
+  `defaultOptions`), so no Heart sheets, document classes, rolls, partials or `localizeHeart` load. Removing just that
+  override exposed the next layer: `renderChatLog` listeners call `html.on` on an `HTMLElement`, so clicking Roll Stress
+  submits the card's form and reloads the page; `addChildren` throws `flattenObject is not defined`; the `TextEditor`
+  override never applies; compendium entries show raw keys. Also latent: the `effects` proxy throws a TypeError.
+  The exhausted (`total 0`) and Impossible (`{}…kh` parse error) roll formulas also fail, though not shown to be
+  v14-specific. Our 0.10.0 build in the same world shows none of these errors, and Roll Stress → Roll creates a stress
+  roll without reloading.
 - **2026-12-30** — `#1`: Checked the WSL → Windows deploy path and installed the build there. A production build
   (`build-prod`, `build-manifest -- 0.10.0`, `build-packs`, `build-template`, `copy-static`) passes `node --test`
   (30/30), stamps 0.10.0 / min 14 / verified 14.371, contains no Quench registration, and keeps sheet class names

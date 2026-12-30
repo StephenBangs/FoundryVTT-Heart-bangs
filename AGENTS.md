@@ -193,6 +193,10 @@ Ordering gotchas:
   rsync -a --delete dist/ /mnt/c/Users/<WindowsUser>/AppData/Local/FoundryVTT/Data/systems/heart/
   ```
   Restart the world (or the Foundry server if `system.json` changed) and hard-refresh the browser.
+  For a copy you play with, use the production steps from *Build, check, and test* and stamp a version above
+  upstream's 0.9.4 (e.g. `build-manifest -- 0.10.0`). The manifest URL still points upstream, and Foundry offers
+  upstream 0.9.4 (a v12 build) as an update over 0.8.6. Sync only while Foundry is closed or at Setup. `--delete`
+  discards edits made inside the system's compendiums.
 - **Foundry Node.js server inside WSL:** installed at `~/foundry` (data `~/foundryuserdata`); start with
   `node ~/foundry/resources/app/main.js --dataPath=$HOME/foundryuserdata` (v13+ path; the wiki's older path fails),
   then symlink or rsync `dist/` into `~/foundryuserdata/Data/systems/heart`. Requires Linux Node 24+. UPnP can't

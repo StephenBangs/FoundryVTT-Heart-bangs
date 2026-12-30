@@ -35,7 +35,8 @@ non-GM player and decide how to distribute the fork. Run `npm test` for every co
   see notes at the bottom). The `heart-smoke-47d8` test world was used for #1 with `--port=30147 --noupnp`.
   The server is stopped. Its test installation is a copy, not a symlink; rebuild and deploy before retesting.
 - Foundry desktop app **14.371.0** (bundled Node 24) is also installed on the Windows side; its Data folder
-  (`%LOCALAPPDATA%\FoundryVTT\Data`) has no systems or worlds yet. `options.json`: port 30000, UPnP on.
+  (`%LOCALAPPDATA%\FoundryVTT\Data`) has the Heart **0.10.0 production build** in `systems/heart` (installed
+  2026-12-30 via rsync) and no worlds yet. `options.json`: port 30000, UPnP on.
 - Sibling clone of the original upstream repo exists at `~/FoundryVTT-Heart` (`hitcherland/FoundryVTT-Heart`, `main`).
 - Rulebook PDFs, OCR markdown and sheet PNGs live in `heart_game_pdf_and_md/` (**gitignored**, copyrighted — never
   commit). The OCR markdown was patched against the PDF text layer; originals are not kept in the repo.
@@ -53,8 +54,11 @@ non-GM player and decide how to distribute the fork. Run `npm test` for every co
    just install from a local build. Related: `build-local` hard-codes `build-manifest -- 0.8.6` (upstream leftover
    since 2023-09-11, `5358818`), so local builds call themselves **v0.8.6** although the branch contains upstream's
    0.9.4 tag. Releases get the number from `release.yml`'s `version` input. The startup changelog stops at v0.8.7.
-   Because the built `manifest` URL points at upstream (0.9.4, Foundry 12), Foundry's update check may offer that
-   as an "update" over this v14 build (not tested). Pick a fork version (e.g. `0.10.0`) together with the URLs.
+   The built `manifest` URL points at upstream, whose latest `system.json` is **0.9.4** (compatibility 12/12,
+   fetched 2026-12-30). Foundry 14.371's own `isNewerVersion` (used by its package update check) reports 0.9.4 as an
+   upgrade over a local **0.8.6** but not over **0.10.0**. Until the URLs are fixed, stamp Windows installs with
+   `build-manifest -- 0.10.0` (or higher) and never click *Update* for Heart. Pick the fork version together with
+   the URLs.
 
 ## Backlog — Issue #1 (v14 migration)
 
@@ -147,6 +151,13 @@ Sheets / templates:
 
 ## Completed log
 
+- **2026-12-30** — `#1`: Checked the WSL → Windows deploy path and installed the build there. A production build
+  (`build-prod`, `build-manifest -- 0.10.0`, `build-packs`, `build-template`, `copy-static`) passes `node --test`
+  (30/30), stamps 0.10.0 / min 14 / verified 14.371, contains no Quench registration, and keeps sheet class names
+  (`keep_classnames`). With the Windows app closed, `rsync -a --delete dist/` to
+  `C:\Users\Client\AppData\Local\FoundryVTT\Data\systems\heart` copied all 49 files; `diff -r` shows them identical.
+  Not yet started in the Windows app. That app logs 14.371 on port 30000 with UPnP requested; whether UPnP succeeded
+  is not logged.
 - **2026-12-30** — `#1` / `1-update-to-v14-foundry`: Fixed the class/spell audit findings (*Rules fidelity*) and
   automated unconditional ability skill/domain grants (`src/items/ability/grants.js`, class/calling/ability proxies,
   `HeartActor#allApplicableEffects`, ability-sheet *Grants* box, `grants:` validated by `build-packs.js`). 30 Node

@@ -30,7 +30,9 @@
     <button data-action="prepare-request-roll"><span class="fas fa-dice"></span> {{localizeHeart "perform" "request-roll"}}</button>
     <button data-action="roll"><span class="fas fa-dice"></span> {{localizeHeart "perform" "roll"}}</button>
     <button data-action="stress-roll"><span class="fas fa-dice"></span> {{localizeHeart "perform" "roll-stress"}}</button>
+    {{#if user.isGM}}
     <button data-action="fallout-roll"><span class="fas fa-dice"></span> {{localizeHeart "perform" "roll-fallout"}}</button>
+    {{/if}}
 </div>
 <form class="heart sheet actor character {{cssClass}}" autocomplete="off">
         <img class="profile" src="{{actor.img}}" title="{{actor.name}}" data-edit="img"/>

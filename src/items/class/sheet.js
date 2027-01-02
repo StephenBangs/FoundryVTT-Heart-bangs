@@ -46,16 +46,13 @@ export default class extends HeartItemSheet {
             const groups = this.item.system.equipment_groups.filter(x => x !== groupId);
 
             const ids = this.item.children.filter(x => x.type === 'equipment' && x.system.group === groupId).map(item => item.id);
-            Dialog.confirm({
-              title: 'Confirm Deletion',
-              content: 'Are you sure you want to delete this equipment group? It cannot be recovered.',
-              yes: () => {
-                this.item.deleteChildren(ids);
-                this.render();
-                return this.item.update({'system.equipment_groups': groups});
-              }
+            const confirmed = await foundry.applications.api.DialogV2.confirm({
+                window: {title: game.i18n.localize('heart.class.confirm-deletion')},
+                content: game.i18n.localize('heart.class.confirm-delete-group')
             });
-
+            if (!confirmed) return;
+            await this.item.deleteChildren(ids);
+            await this.item.update({'system.equipment_groups': groups});
         });
 
         html.find('[data-group-id] [data-action=activate-group]').click(async ev => {

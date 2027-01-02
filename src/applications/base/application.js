@@ -1,4 +1,4 @@
-export default class HeartApplication extends FormApplication {
+export default class HeartApplication extends foundry.appv1.api.FormApplication {
   static get defaultOptions() {
     return foundry.utils.mergeObject(super.defaultOptions, {
       classes: ["form", "heart", this.formType],

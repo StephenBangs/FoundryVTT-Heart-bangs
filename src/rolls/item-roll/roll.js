@@ -19,14 +19,7 @@ function stepIncrease(die_size) {
     return die_size;
 }
 
-function stepDecrease(die_size) {
-  const gameDieSizes = game.heart.die_sizes;
-
-  var currentDieSizeIndex = gameDieSizes.indexOf(die_size);
-
-  if(currentDieSizeIndex > 1) {
-      var smallerSize = gameDieSizes[currentDieSizeIndex-1];
-      return smallerSize;
-  }
-  return die_size;
+export function stepDecrease(die_size, sizes = game.heart.die_sizes) {
+    const index = sizes.indexOf(die_size);
+    return index > 0 ? sizes[index - 1] : die_size;
 }

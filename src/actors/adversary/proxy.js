@@ -1,7 +1,7 @@
 export default {
     'adversary': function Adversary(actor) {
-        return new Proxy(actor, {
-            get(actor, name, proxy) {
+        return new Proxy({}, {
+            get(_, name) {
                 if (name === 'totalStress') {
                     return actor.system.resistance; 
                 }

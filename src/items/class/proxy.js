@@ -1,39 +1,30 @@
+import {grantEffects} from '../ability/grants';
+
 export default {
     'class': function Class(item) {
-        return new Proxy(item, {
-            get(item, name, proxy) {
-                
-                if(name === 'effects') {
-                    const skill = item.system.core_skill;
-                    const skill_effect = new ActiveEffect({
-                        _id: foundry.utils.randomID(),
-                        label: "Core Skill from Class",
-                        changes: [{
-                            key: `system.skills.${skill}.value`,
-                            value: true,
-                            mode:CONST.ACTIVE_EFFECT_MODES.OVERRIDE,
-                            priority: 0,
-                            transfer: true
-                        }]
-                    }, this);
+        const skillId = foundry.utils.randomID();
+        const domainId = foundry.utils.randomID();
+        const grantIds = new Map();
+        return {
+            get effects() {
+                const effect = (_id, name, key) => new CONFIG.ActiveEffect.documentClass({
+                    _id,
+                    name,
+                    transfer: true,
+                    system: {changes: [{key, value: true, type: "override", priority: 0}]}
+                }, {parent: item});
 
-                    
-                    const domain = item.system.core_domain;
-                    const domain_effect = new ActiveEffect({
-                        _id: foundry.utils.randomID(),
-                        label: "Core Domain from Class",
-                        changes: [{
-                            key: `system.domains.${domain}.value`,
-                            value: true,
-                            mode:CONST.ACTIVE_EFFECT_MODES.OVERRIDE,
-                            priority: 0,
-                            transfer: true
-                        }]
-                    }, this);
-
-                    return [skill_effect, domain_effect];
+                const effects = [];
+                const {core_skill, core_domain} = item.system;
+                if (game.heart.skills.includes(core_skill)) {
+                    effects.push(effect(skillId, "Core Skill from Class", `system.skills.${core_skill}.value`));
                 }
+                if (game.heart.domains.includes(core_domain)) {
+                    effects.push(effect(domainId, "Core Domain from Class", `system.domains.${core_domain}.value`));
+                }
+                effects.push(...grantEffects(item, grantIds));
+                return effects;
             }
-        });
+        };
     }
 }

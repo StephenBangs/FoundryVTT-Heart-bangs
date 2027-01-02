@@ -27,30 +27,18 @@ export default class FalloutRoll extends Roll {
         }
     }
 
-    static build({character}={}, data={}, options={}) {
-        return new Promise((resolve, reject) => {
-            const requirements = this.requirements;
-        
-            if(character !== undefined) delete requirements.character;
-
-            const buildData = {character};
-            if(Object.keys(requirements).length > 0) {
-                game.heart.applications.RequirementApplication.build({
-                    requirements,
-                    callback: moreData => {
-                        foundry.utils.mergeObject(buildData, moreData)
-                        resolve(this._build(buildData, data, options));
-                    },
-                    type: 'prepare-fallout-roll',
-                });
-            } else {
-                return resolve(this._build(buildData, data, options));
-            }
-        })
+    static async build(values = {}, data = {}, options = {}) {
+        if (!game.user.isGM) {
+            ui.notifications.warn(game.i18n.localize('heart.rolls.fallout-roll.gm-only'));
+            return null;
+        }
+        const inputs = await game.heart.applications.RequirementApplication.collect('prepare-fallout-roll', this.requirements, values);
+        return inputs && this._build(inputs, data, options);
     }
 
     static _build({character}, data={}, options={}) {
         const actor = game.actors.get(character).proxy;
+        options.character = character;
         options.totalStress = actor.totalStress;
         return new this('1d12', data, options);
     }
@@ -60,15 +48,7 @@ export default class FalloutRoll extends Roll {
     }
 
     async render(chatOptions = {}) {
-        chatOptions = foundry.utils.mergeObject({
-            user: game.user.id,
-            flavor: null,
-            template: this.constructor.CHAT_TEMPLATE,
-            blind: false
-        }, chatOptions);
-        const isPrivate = chatOptions.isPrivate;
-
-        const showClearStressButton = chatOptions.showClearStressButton !== undefined ? chatOptions.showClearStressButton : false;
+        const {isPrivate, message, showClearStressButton = message?.showClearStressButton ?? false} = chatOptions;
 
         // Execute the roll, if needed
         if (!this._evaluated) await this.evaluate();
@@ -82,7 +62,7 @@ export default class FalloutRoll extends Roll {
             description: isPrivate ? '???' : description,
             formula: isPrivate ? "???" : this._formula,
             flavor: isPrivate ? null : chatOptions.flavor,
-            user: chatOptions.user,
+            user: chatOptions.user ?? game.user.id,
             tooltip: isPrivate ? "" : await this.getTooltip(),
             total: isPrivate ? "?" : this.total,
             result: isPrivate ? "?" : this.result,
@@ -90,83 +70,33 @@ export default class FalloutRoll extends Roll {
         };
 
         // Render the roll display template
-        const output = await renderTemplate(chatOptions.template, chatData);
-        return output;
+        return foundry.applications.handlebars.renderTemplate(chatOptions.template ?? this.constructor.CHAT_TEMPLATE, chatData);
     }
 
     async clearStress(msg) {
-      return new Promise((resolve, reject) => {
-          let character = msg.rolls[0].options.character || msg.speaker.actor;
-          let stressType = msg.rolls[0].options.resistance || '';
-  
-          let actor = game.actors.get(character);
-          let resistances = actor.system.resistances;
-
-          if (this.result == 'major-fallout') {
-            Dialog.confirm({
-              title: 'Confirm Stress Reset',
-              content: `Are you sure you want to reset ${actor.name}'s stress? This cannot be reversed.`,
-              yes: () => {
-                Object.keys(resistances).forEach(key =>{Object.assign(resistances[key], { value: 0 });});
-            
-                let data = {};
-                data["system.resistances"] = resistances;
-                actor.update(data);
-                msg.showClearStressButton = false
-              }
-            });
-          }
-          if (this.result == 'minor-fallout' && stressType) {
-            removeMinorStress(stressType, actor, resistances);
-          }
-          if (this.result == 'minor-fallout' && stressType == '') {
-            game.heart.applications.RequirementApplication.build({
-              requirements: {
-                  resistance: {
-                      options: game.heart.resistances.reduce((map, resistance) => {
-                          map[resistance] = game.i18n.localize(`heart.resistance.${resistance}`)
-                          return map;
-                      }, {})
-                  }
-              },
-              callback: ({resistance}) => {
-
-                removeMinorStress(resistance, actor, resistances);
-              },
-              type: "clear-stress"
-            });
-          }
-      });
-
-      function removeMinorStress(stressType, actor, resistances) {
-        Dialog.confirm({
-          title: `Confirm Set ${stressType} to 0`,
-          content: `Are you sure you want to reset ${actor.name}'s ${stressType} stress to 0? This cannot be reversed.`,
-          yes: () => {
-            resistances[stressType].value = 0;
-
-            let data = {};
-            data["system.resistances"] = resistances;
-            actor.update(data);
-            msg.showClearStressButton = false;
-          }
+        if (!msg.showClearStressButton) return;
+        const actor = game.actors.get(this.options.character || msg.rolls[0].options.character || msg.speaker.actor);
+        const minor = this.result === 'minor-fallout';
+        const resistance = minor && await game.heart.applications.RequirementApplication.chooseResistance(
+            'clear-stress', msg.getFlag('heart', 'stress-resistance') || msg.stressRoll?.options.resistance
+        );
+        if (minor && !resistance) return;
+        const confirmed = await foundry.applications.api.DialogV2.confirm({
+            window: {title: game.i18n.localize('heart.rolls.fallout-roll.confirm-title')},
+            content: game.i18n.format(`heart.rolls.fallout-roll.confirm-${minor ? 'minor' : 'major'}`, {
+                name: foundry.utils.escapeHTML(actor.name),
+                resistance: minor ? game.i18n.localize(`heart.resistance.${resistance}`) : ''
+            })
         });
-      }
+        if (!confirmed || !msg.showClearStressButton) return;
+
+        await msg.updateStress(actor, 'clear-stress', () => {
+            const keys = minor ? [resistance] : Object.keys(actor.system.resistances);
+            const changes = {};
+            for (const key of keys) {
+                if (actor.system.resistances[key].value) changes[`system.resistances.${key}.value`] = 0;
+            }
+            return changes;
+        });
     }
-
-    static activateListeners(html) {
-      html.on('click', '.fallout-roll [data-action=clear-stress]', async function(ev) {
-        ev.preventDefault();
-        const target = $(ev.currentTarget);
-        const msgElement = target.closest('.chat-message');
-        const messageId = msgElement.data('messageId');
-        const msg = game.messages.get(messageId);
-        const falloutRoll = msg.falloutRoll;
-
-        await falloutRoll.clearStress(msg);
-
-        await ui.chat.updateMessage(msg, true);
-        ui.chat.scrollBottom();
-    });
-  }
 }

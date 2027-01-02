@@ -19,8 +19,7 @@ const normal_results = {
 };
 
 const difficult_results = {
-    'critical_failure': [1, 1],
-    'failure': [2, 9],
+    'failure': [1, 9],
     'success_at_a_cost': [10, 10],
 }
 
@@ -91,52 +90,25 @@ export default class HeartRoll extends Roll {
         }
     }
 
-    static build(pools = {}, data={}, options={}) {
-        return new Promise((resolve, reject) => {
-            let {
-                character,
-                skill,
-                domain,
-                mastery,
-                helpers,
-                difficulty
-            } = pools;
-
-            const requirements = this.requirements;
-        
-            if(character !== undefined) delete requirements.character;
-            if(difficulty !== undefined) delete requirements.difficulty;
-            if(skill !== undefined) delete requirements.skill;
-            if(domain !== undefined) delete requirements.domain;
-            if(mastery !== undefined) delete requirements.mastery;
-            if(helpers !== undefined) delete requirements.helpers;
-
-            const buildData = {
-                character,
-                difficulty,
-                skill,
-                domain,
-                mastery,
-                helpers,
-            };
-
-            if(Object.keys(requirements).length > 0) {
-                game.heart.applications.RequirementApplication.build({
-                    requirements,
-                    callback: moreData => {
-                        foundry.utils.mergeObject(buildData, moreData)
-                        resolve(this._build(buildData, data, options));
-                    },
-                    type: 'prepare-roll',
-                });
-            } else {
-                return resolve(this._build(buildData, data, options));
-            }
-        })
+    static async build(pools = {}, data = {}, options = {}) {
+        const inputs = await game.heart.applications.RequirementApplication.collect('prepare-roll', this.requirements, pools);
+        return inputs && this._build(inputs, data, options);
     }
 
     static _build({character, difficulty, skill, domain, mastery, helpers}={}, data={}, options={}) {
         const actor = game.actors.get(character);
+
+        // A helper can supply a relevant trait even if the acting character lacks it.
+        const candidates = new Set(helpers);
+        candidates.delete(character);
+        helpers = Array.from(candidates).filter(id => {
+            const helper = game.actors.get(id);
+            return helper?.type === 'character' &&
+                (helper.system.skills[skill]?.value || helper.system.domains[domain]?.value);
+        });
+        if (helpers.length < candidates.size) {
+            ui.notifications.warn(game.i18n.localize('heart.rolls.roll.ineligible-helper'));
+        }
 
         if(skill !== null)
             skill = actor.system.skills[skill].value ? skill : undefined;
@@ -144,9 +116,7 @@ export default class HeartRoll extends Roll {
         if(domain !== null)
             domain = actor.system.domains[domain].value ? domain : undefined;
             
-        helpers = helpers.filter(x => x !== character);
-
-        let formula_terms = [];
+        const formula_terms = [];
         [
             game.i18n.localize('heart.rolls.roll.base'),
             skill ? game.i18n.localize(`heart.skill.${skill}`) : undefined,
@@ -158,16 +128,15 @@ export default class HeartRoll extends Roll {
         });
 
 
-        if(difficulty === 'impossible') {
-            formula_terms = [];
-        }
-
         const difficulty_reduction = difficulty_reductions[difficulty];
-        const difficulty_modifier = difficulty_reduction > 0 ? `dh${difficulty_reduction}` : ''
-        const formula = `{${formula_terms.join(', ')}}${difficulty_modifier}kh`;
+        const difficult = formula_terms.length <= difficulty_reduction;
+        const difficulty_modifier = difficulty_reduction > 0 ? `dh${difficulty_reduction}` : '';
+        // An empty pool is invalid in v14, and dropping every die would yield 0.
+        let formula = `{${formula_terms.join(', ')}}${difficulty_modifier}kh`;
+        if (difficult) formula = difficulty === 'impossible' ? '0' : '1d10';
 
         options.character = character;
-        options.result_set = formula_terms.length > difficulty_reduction ? 'normal' : 'difficult';
+        options.result_set = difficult ? 'difficult' : 'normal';
         options.skill = skill;
         options.domain = domain;
         options.mastery = mastery;
@@ -194,74 +163,41 @@ export default class HeartRoll extends Roll {
     }
 
     async render(chatOptions = {}) {
-        chatOptions = foundry.utils.mergeObject({
-            user: game.user.id,
-            flavor: null,
-            template: this.constructor.CHAT_TEMPLATE,
-            blind: false
-        }, chatOptions);
-        const isPrivate = chatOptions.isPrivate;
-
-        const showStressRollButton = chatOptions.showStressRollButton !== undefined ? chatOptions.showStressRollButton : false;
+        const {isPrivate, message, showStressRollButton = message?.showStressRollButton ?? false} = chatOptions;
 
         // Execute the roll, if needed
-        if (!this._evaluated) await this.evaluateSync();
+        if (!this._evaluated) await this.evaluate();
 
         const description = game.i18n.format('heart.rolls.roll.description(difficulty,count)', {
             difficulty: game.i18n.localize(`heart.difficulty.${this.options.difficulty}`),
             count: this.dice.length
         });
 
-        // Define chat data
+        const takesStress = !isPrivate && stress_results.includes(this.result);
         const chatData = {
             character: chatOptions.character || this.options.character,
             description: isPrivate ? '???' : description,
             formula: isPrivate ? "???" : this._formula,
             flavor: isPrivate ? null : chatOptions.flavor,
-            user: chatOptions.user,
+            user: chatOptions.user ?? game.user.id,
             tooltip: isPrivate ? "" : await this.getTooltip(),
-            showStressRollButton: isPrivate ? false : showStressRollButton && stress_results.includes(this.result),
+            showStressRollButton: showStressRollButton && takesStress,
+            helpers: takesStress ? this.options.helpers?.map(id => game.actors.get(id)?.name).filter(Boolean).join(', ') : '',
             total: isPrivate ? "?" : this.total,
             result: isPrivate ? "?" : this.result
         };
 
         // Render the roll display template
-        return renderTemplate(chatOptions.template, chatData);
+        return foundry.applications.handlebars.renderTemplate(chatOptions.template ?? this.constructor.CHAT_TEMPLATE, chatData);
     }
 
     async getTooltip() {
         const parts = this.dice.map(d => d.getTooltipData());
         const kept = this.dice.findIndex(d => d.total == this.total);
-        return renderTemplate(this.constructor.TOOLTIP_TEMPLATE, {
+        return foundry.applications.handlebars.renderTemplate(this.constructor.TOOLTIP_TEMPLATE, {
             kept,
             parts 
         });
     }
 
-    static activateListeners(html) {
-        html.on('click', '.heart-roll [data-action=roll-stress]', async function(ev) {
-            const target = $(ev.currentTarget);
-            const msgElement = target.closest('.chat-message');
-            const messageId = msgElement.data('messageId');
-            const msg = game.messages.get(messageId);
-            const roll = msg.rolls[0];
-            
-            if (!roll._evaluated) await this.evaluate();
-            const stressRoll = await game.heart.rolls.StressRoll.build({
-                character: roll.options.character,
-                result: roll.result,
-            }, msg);
-
-            await stressRoll.evaluate();
-            if (game.dice3d && game.settings.get('heart', 'showStressRoll3dDice')) {
-              await game.dice3d.showForRoll(stressRoll, game.user, true);
-            }
-
-            await msg.setStressRoll(stressRoll);
-            msg.showStressRollButton = false;
-
-            await ui.chat.updateMessage(msg, true);
-            ui.chat.scrollBottom();
-        });
-    }
 }

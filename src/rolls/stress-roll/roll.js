@@ -1,4 +1,5 @@
 import chatTemplateHTML from './roll.html';
+import {stepDecrease} from '../item-roll/roll';
 
 export default class StressRoll extends Roll {
     static get CHAT_TEMPLATE() { return chatTemplateHTML.path; }
@@ -52,37 +53,19 @@ export default class StressRoll extends Roll {
         return requirements;
     }
 
-    static build({result, die_size, character, resistance, ignoreProtection}={}, data={}, options={}) {
-        return new Promise((resolve, reject) => {
-            const requirements = this.requirements;
-
-            if(result !== undefined) delete requirements.result;
-            if(die_size !== undefined) delete requirements.die_size;
-            if(character !== undefined) delete requirements.character;
-            if(resistance !== undefined) delete requirements.resistance;
-            if(ignoreProtection !== undefined) delete requirements.ignoreProtection;
-
-            const buildData = {
-                result,
-                die_size,
-                character,
-                resistance,
-                ignoreProtection
+    static async build(values = {}, data = {}, options = {}) {
+        const requirements = this.requirements;
+        const partial = values.result === 'success_at_a_cost' && [6, 7].includes(values.actionTotal);
+        if (partial) {
+            requirements.passive = {
+                label: game.i18n.localize('heart.rolls.stress-roll.passive'),
+                isCheckbox: true
             };
-
-            if(Object.keys(requirements).length > 0) {
-                game.heart.applications.RequirementApplication.build({
-                    requirements,
-                    callback: moreData => {
-                        foundry.utils.mergeObject(buildData, moreData)
-                        resolve(this._build(buildData, data, options));
-                    },
-                    type: 'prepare-stress-roll',
-                });
-            } else {
-                return resolve(this._build(buildData, data, options));
-            }
-        })
+        }
+        const inputs = await game.heart.applications.RequirementApplication.collect('prepare-stress-roll', requirements, values);
+        if (!inputs) return null;
+        const die_size = partial && inputs.passive ? stepDecrease(inputs.die_size, game.heart.stress_dice) : inputs.die_size;
+        return this._build({...inputs, die_size}, data, options);
     }
 
     static _build({result, die_size, character, resistance, ignoreProtection}, data={}, options={}) {
@@ -101,24 +84,18 @@ export default class StressRoll extends Roll {
     }
 
     async render(chatOptions = {}) {
-        chatOptions = foundry.utils.mergeObject({
-            user: game.user.id,
-            flavor: null,
-            template: this.constructor.CHAT_TEMPLATE,
-            blind: false
-        }, chatOptions);
-        const isPrivate = chatOptions.isPrivate;
-
-
-        const showTakeStressButton = chatOptions.showTakeStressButton !== undefined ? chatOptions.showTakeStressButton : false;
-        const showFalloutRollButton = chatOptions.showFalloutRollButton !== undefined ? chatOptions.showFalloutRollButton : false;
+        const {
+            isPrivate, message,
+            showTakeStressButton = message?.showTakeStressButton ?? false,
+            showFalloutRollButton = message?.showFalloutRollButton ?? false
+        } = chatOptions;
 
         // Execute the roll, if needed
         if (!this._evaluated) await this.evaluate();
 
         const description = game.i18n.format('heart.rolls.stress-roll.description(die_size)', {
             die_size: this.options.die_size,
-            result: game.i18n.localize(`heart.result:${this.options.result}`)
+            result: game.i18n.localize(`heart.result.${this.options.result}`)
         });
 
         // Define chat data
@@ -127,103 +104,40 @@ export default class StressRoll extends Roll {
             description: isPrivate ? '???' : description,
             formula: isPrivate ? "???" : this._formula,
             flavor: isPrivate ? null : chatOptions.flavor,
-            user: chatOptions.user,
+            user: chatOptions.user ?? game.user.id,
             tooltip: isPrivate ? "" : await this.getTooltip(),
             showTakeStressButton: isPrivate ? false : showTakeStressButton,
             showFalloutRollButton: isPrivate ? false : !showTakeStressButton && showFalloutRollButton,
-            resistance: isPrivate ? "" : this.options.resistance,
+            resistance: isPrivate ? "" : message?.getFlag('heart', 'stress-resistance') || this.options.resistance,
             ignoreProtection: isPrivate ? "" : this.options.ignoreProtection,
             total: isPrivate ? "?" : this.total,
             result: isPrivate ? "?" : this.result
         };
 
         // Render the roll display template
-        return renderTemplate(chatOptions.template, chatData);
+        return foundry.applications.handlebars.renderTemplate(chatOptions.template ?? this.constructor.CHAT_TEMPLATE, chatData);
     }
 
-    async takeStress(character, resistance='', ignoreProtection=false) {
-        return new Promise((resolve, reject) => {
-            character = character || this.options.character;
-            resistance = resistance || this.options.resistance;
-            ignoreProtection = ignoreProtection || this.options.ignoreProtection;
-            if(resistance) {
-              this.applyStress(character, resistance, ignoreProtection);
-              resolve();
-              return;
-            }
-
-            game.heart.applications.RequirementApplication.build({
-                requirements: {
-                    resistance: {
-                        options: game.heart.resistances.reduce((map, resistance) => {
-                            map[resistance] = game.i18n.localize(`heart.resistance.${resistance}`)
-                            return map;
-                        }, {})
-                    }
-                },
-                callback: ({resistance}) => {
-
-                    this.applyStress(character, resistance, ignoreProtection, reject);
-                    resolve();
-                },
-                type: "take-stress"
-            });
-        });
+    async takeStress(character, resistance, ignoreProtection, message) {
+        resistance = resistance || this.options.resistance ||
+            await game.heart.applications.RequirementApplication.chooseResistance("take-stress");
+        if (!resistance || (message && !message.showTakeStressButton)) return;
+        return this.applyStress(character || this.options.character, resistance,
+            ignoreProtection || this.options.ignoreProtection, message);
     }
 
-    applyStress(character, resistance, ignoreProtection, reject) {
-      const actor = game.actors.get(character);
-      const updateData = {};
-      const actorResistance = actor.system.resistances[resistance];
-      const resistanceProtection = ignoreProtection ? 0 : actorResistance.protection
-      const total = this.total;
-      if (total === undefined) {
-        ui.notifications.error(`Somehow this roll isn't evaluated`, this);
-        reject();
-      }
-      const newResistanceValue = (actorResistance.value || 0) + Math.max(0, parseInt(total) - resistanceProtection);
-      updateData[`system.resistances.${resistance}.value`] = newResistanceValue;
-      actor.update(updateData);
-    }
-
-    static activateListeners(html) {
-        html.on('click', '.stress-roll [data-action=take-stress]', async function(ev) {
-            ev.preventDefault();
-            const target = $(ev.currentTarget);
-            const msgElement = target.closest('.chat-message');
-            const messageId = msgElement.data('messageId');
-            const msg = game.messages.get(messageId);
-            const stressRoll = msg.stressRoll;
-            const actor_id = stressRoll.options.character;
-            await stressRoll.takeStress(actor_id)
-            msg.showTakeStressButton = false;
-            msg.showFalloutRollButton = true;
-
-            await ui.chat.updateMessage(msg, true);
-            ui.chat.scrollBottom();
-        });
-
-        html.on('click', '.stress-roll [data-action=roll-fallout]', async function(ev) {
-            ev.preventDefault();
-            const target = $(ev.currentTarget);
-            const msgElement = target.closest('.chat-message');
-            const messageId = msgElement.data('messageId');
-            const msg = game.messages.get(messageId);
-            const stressRoll = msg.stressRoll;
-            const falloutRoll = await game.heart.rolls.FalloutRoll.build({
-                character: stressRoll.options.character
-            });
-
-            await falloutRoll.evaluate();
-            if (game.dice3d && game.settings.get('heart', 'showFalloutRoll3dDice')) {
-              await game.dice3d.showForRoll(falloutRoll, game.user, true);
-            }
-
-            await msg.setFalloutRoll(falloutRoll);
-            msg.showFalloutRollButton = false;
-
-            await ui.chat.updateMessage(msg, true);
-            ui.chat.scrollBottom();
+    applyStress(character, resistance, ignoreProtection, message) {
+        if (this.total == null) throw new Error('heart | Cannot apply an unevaluated stress roll');
+        const actor = game.actors.get(character);
+        const getChanges = () => {
+            const track = actor.system.resistances[resistance];
+            const amount = Math.max(0, this.total - (ignoreProtection ? 0 : track.protection));
+            return amount ? {[`system.resistances.${resistance}.value`]: track.value + amount} : {};
+        };
+        if (message) return message.updateStress(actor, 'take-stress', getChanges, resistance);
+        return actor.stressQueue.add(() => {
+            const changes = getChanges();
+            return Object.keys(changes).length ? actor.update(changes) : actor;
         });
     }
 }

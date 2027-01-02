@@ -1,7 +1,7 @@
 export default {
   'delve': function Delve(actor) {
-      return new Proxy(actor, {
-          get(actor, name, proxy) {
+      return new Proxy({}, {
+          get(_, name) {
 
               if (name === 'effects') {
                   return actor.items.reduce((o, item) => {

@@ -12,16 +12,17 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v3
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
       - run: npm ci
       - run: npm run build-prod
       - run: npm run build-manifest -- ${{ inputs.version}}
       - run: npm run build-packs
       - run: npm run build-template
-      - name: Copy static files
-        run: cp -r LICENSE ./static/* ./dist
+      - run: npm run copy-static
+      - run: node --test
       - name: Zip files
         working-directory: ./dist
         run: zip -r ./heart.zip ./*

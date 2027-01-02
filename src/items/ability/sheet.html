@@ -1,5 +1,7 @@
 {{#> "heart:items/base/sheet.html" type="ability"}}
 
+{{> "heart:items/ability/grants.html" grants=system.grants skills=skills domains=domains editable=editable}}
+
 <div>
     {{#each item.proxy.abilities as |ability|}}
         {{> "heart:items/ability/preview.html" document=../document item=ability}}

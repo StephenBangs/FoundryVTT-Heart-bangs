@@ -1,0 +1,16 @@
+<fieldset class="ability-grants">
+    <legend>{{localizeHeart "ability" "grants" "label"}}</legend>
+    <p>{{localizeHeart "ability" "grants" "hint"}}</p>
+    <div>
+        <strong>{{localizeHeart "skill" "label-multiple"}}</strong>
+        {{#each skills as |label id|}}
+        <label><input type="checkbox" name="system.grants.skills.{{id}}" {{#if (lookup ../grants.skills id)}}checked{{/if}} {{#unless ../editable}}disabled{{/unless}}/> {{label}}</label>
+        {{/each}}
+    </div>
+    <div>
+        <strong>{{localizeHeart "domain" "label-multiple"}}</strong>
+        {{#each domains as |label id|}}
+        <label><input type="checkbox" name="system.grants.domains.{{id}}" {{#if (lookup ../grants.domains id)}}checked{{/if}} {{#unless ../editable}}disabled{{/unless}}/> {{label}}</label>
+        {{/each}}
+    </div>
+</fieldset>

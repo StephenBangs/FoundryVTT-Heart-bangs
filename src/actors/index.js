@@ -3,6 +3,11 @@ import sheet_modules from './*/sheet.js';
 import proxies from './*/proxy.js';
 
 class HeartActor extends Actor {
+    get stressQueue() {
+        if (!this._stressQueue) this._stressQueue = new foundry.utils.Semaphore(1);
+        return this._stressQueue;
+    }
+
     get proxy() {
         if(this._proxy === undefined && this.constructor.proxies[this.type] !== undefined) {
             this._proxy = this.constructor.proxies[this.type](this);
@@ -11,15 +16,24 @@ class HeartActor extends Actor {
         return this._proxy;
     }
 
+    *allApplicableEffects() {
+        yield* super.allApplicableEffects();
+        if (this.type !== 'character') return;
+        // Foundry only transfers persisted item effects. Class traits and ability grants are derived from item data.
+        const {class: class_, calling} = this.proxy;
+        const abilities = this.items.filter(item => item.type === 'ability');
+        for (const item of [class_, calling, ...abilities]) yield* item?.proxy?.effects ?? [];
+    }
+
     get heart_effects() {
         if(this.proxy !== undefined) {
-            const effects = new Collection(super.effects.entries());
+            const effects = new Collection(this.effects.entries());
             this.proxy.effects.forEach(effect => {
                 effects.set(effect.id, effect);
             });
             return effects;
         } else {
-            return super.effects;
+            return this.effects;
         }
     }
 
@@ -45,7 +59,8 @@ HeartActor.proxies = {};
 
 export function initialise() {
     console.log('heart | Registering actor sheets');
-    Actors.unregisterSheet('core', ActorSheet);
+    const {DocumentSheetConfig} = foundry.applications.apps;
+    DocumentSheetConfig.unregisterSheet(Actor, 'core', foundry.appv1.sheets.ActorSheet);
 
     sheet_modules.forEach(function(module) {
         const Sheet = module.default;
@@ -65,7 +80,7 @@ export function initialise() {
 
         if(type === 'base') return;
 
-        Actors.registerSheet('heart', Sheet, {
+        DocumentSheetConfig.registerSheet(Actor, 'heart', Sheet, {
             types: [type],
             makeDefault: true,
             label: `heart.${type}`

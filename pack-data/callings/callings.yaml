@@ -52,6 +52,7 @@ enlightenment:
   description: "calling.enlightenment.description"
   core_ability:
     unorthodox_methods:
+      grants: {skills: [discern]}
       name: "calling.enlightenment.core_ability.unorthodox_methods.name"
       description: "calling.enlightenment.core_ability.unorthodox_methods.desc\
         ription"

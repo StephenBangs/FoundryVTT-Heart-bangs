@@ -1,5 +1,14 @@
 # Heart - The City Beneath
 
+> **About this fork:** this is a fork of [hitcherland/FoundryVTT-Heart](https://github.com/hitcherland/FoundryVTT-Heart)
+> (last updated September 2024, built for Foundry v12). This fork targets **Foundry VTT v14** and has been
+> smoke-tested on **14.371**. See issue [#1](https://github.com/StephenBangs/FoundryVTT-Heart-bangs/issues/1).
+>
+> - [`NOTES_TODO.md`](./NOTES_TODO.md) has the current status, the migration backlog, and a log of completed work.
+> - [`AGENTS.md`](./AGENTS.md) explains the architecture, build, and test workflow for AI agents and contributors.
+> - [`.github/instructions/heart_game_rules.instructions.md`](./.github/instructions/heart_game_rules.instructions.md)
+>   summarizes the game rules (paraphrased) and maps them to the code, pack data, and character sheet.
+
 This is a simplistic implementation of [Heart - The City Beneath](https://rowanrookanddecard.com/product/heart-the-city-beneath-rpg/) for [FoundryVTT](https://foundryvtt.com/) . It provides a character sheet based on the one provided inside Heart. Includes a number of useful dynamic tools for rolling and assessing results.
 ## Features
 
@@ -9,7 +18,7 @@ This is a simplistic implementation of [Heart - The City Beneath](https://rowanr
     * Beats, Equipment, Resources, Abilities, Fallout, Skills, Domains
     * Notes
 * Multiline inputs use FoundryVTT's inbuilt rich text editor
-* Skills can be checked, as expected
+* A character's class grants its core skill and domain while equipped. Other skills and domains can be checked manually.
 * Resistances and Protections can be increased and decreased by clicking on the boxes.
 * Rollable buttons (and macros for the GM) in character sheets for rolling, stress and fallout.
 * Clickable chat messages to perform rolls.
@@ -57,6 +66,13 @@ Again, this might result in chat messages like:
 ![Success roll](readme-imgs/heartrollsuccess.png)
 ![Failure roll](readme-imgs/heartrollfailure.png)
 
+Each other character with the selected skill or domain can contribute one helper die, even if the roller
+lacks that trait. When the result calls for stress, the card lists the helpers. Resolve their stress separately;
+the card does not change their sheets.
+
+If Risky or Dangerous removes the whole pool, the replacement D10 gives a failure on 1–9 and success at a cost
+on 10. A 1 on this die does not double stress.
+
 ### Stress
 
 We also can manage stress rolls.
@@ -77,13 +93,22 @@ which might result in:
 
 ![Stress chat message](readme-imgs/heartstressresult.png)
 
-You can then "Take Stress" by clicking the new button. This applies the stress to the character's appropriate resistance.
+On a 6–7, if the character was only trying to avoid harm, check **Passive action** when rolling stress from
+the action card. Select the original die; the system steps it down once, to a minimum of D4.
+
+Click "Take Stress" to apply the roll to the chosen resistance. If protection absorbs the whole roll, the card
+ends without a fallout check, even if the character already has stress. Follow-up buttons require permission to
+update both the character and the chat message. A GM can resolve a card that a player cannot edit.
+
+Have one person resolve a character's cards at a time. Updates queue in one client, not across computers.
+If a save fails and the button stays hidden, check the character's stress before making any manual correction.
 
 ![Take Stress button](readme-imgs/hearttakestressbutton.png)
 
 ### Fallout
 
-We also can manage fallout rolls. Stress rolls can be made with the following: 
+Only the GM rolls for fallout. Once a character takes stress, the GM can use "Roll Fallout" on the chat
+card, including a player's card. The GM can also use:
 * "Roll Fallout" button in a Character sheet
 * "Prepare Fallout Roll" Macro
 
@@ -91,7 +116,8 @@ An example chat message as a result:
 
 ![Fallout Chat Message](readme-imgs/heartrollfallout.png)
 
-You will get a result and an accompanying button to clear the appropriate stress:
+For minor fallout, choose which resistance to clear and confirm. The last resistance used on the card is
+preselected, but you can change it. Major fallout clears all resistances after confirmation.
 
 ![Fallout Result Message](readme-imgs/heartfalloutresult.png)
 
@@ -100,26 +126,33 @@ You will get a result and an accompanying button to clear the appropriate stress
 If you're considering writing a translation, firstly: thank you! You can provide translation by submitting a pull request.
 
 You can find the English translation at `lang/en.json`, and I encourage you to use this as a base for your translation efforts.
-Don't feel the pressure to translate version info though!
+Version info is optional. The startup dialog uses the English changelog when a translation omits it.
 
 ## Contributing
 It is not recommended to develop on the instance on Foundry you run games from. If you need help installing another version of Foundry or a dev environment this isn't the guide for that.
 
-To test your changes:
+To test your changes (requires Node.js 24+):
 
-Add your Foundry installation's Data location to `foundryvtt.config.js` it should look something like:
-`foundryvttPath: "/home/yourusername/foundryuserdata/Data"` 
-
-Inside this directory run:
 ```shell
 npm ci
-npm run build-local .
+npm test
 ```
 
-If everything is setup correctly this will create a symlink from this directory's `dist` folder to your Foundry systems folder. It will then build this project and the built version will appear in `dist`. With the symlink in place you can then open Foundry and interact with the system as normal. 
+`npm test` builds the system into `dist/` and runs Node's built-in test runner against the bundle without
+requiring Foundry. Add or update tests alongside code changes. Use `npm run build-local` to build without testing.
+
+Copy or symlink `dist/` into your Foundry Data folder as `Data/systems/heart`,
+then start Foundry and create a world using the Heart system. The build does not install into Foundry for you.
+Do not use Foundry’s system updater for this local build: the update URL still points to the upstream project.
+
+See [`AGENTS.md`](./AGENTS.md) for the full build/test workflow (including WSL notes and build-order gotchas) and
+[`NOTES_TODO.md`](./NOTES_TODO.md) for what is currently being worked on.
 
 
 ## TODO
+
+Current work for this fork is tracked in [`NOTES_TODO.md`](./NOTES_TODO.md). The list below is the original
+upstream feature checklist.
 
 - [x] Make a basic fillable character sheet.
 - [x] Get a hold of the fonts, or something like them (main one is "The Bartender Condensed Serif Press" by Vintage Voyage Design Supply)

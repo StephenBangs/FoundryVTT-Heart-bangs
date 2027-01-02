@@ -1,7 +1,7 @@
 export default {
     'character': function Character(actor) {
-        return new Proxy(actor, {
-            get(actor, name, proxy) {
+        return new Proxy({}, {
+            get(_, name) {
                 if (name === 'totalStress') {
                     return Object.values(actor.system.resistances).reduce((sum, resistance) => {
                         return sum + resistance.value;
@@ -52,9 +52,7 @@ export default {
                 }
 
                 if (name === 'effects') {
-                    return actor.items.reduce((o, item) => {
-                        return o.concat(item.transferredEffects);
-                    }, []);
+                    return Array.from(actor.allApplicableEffects()).filter(effect => effect.parent !== actor);
                 }
 
                 if (name === 'resources') {
